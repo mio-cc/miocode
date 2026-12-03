@@ -1972,6 +1972,16 @@
       "lvl": 3,
       "children": [],
       "path": "E_内核_engine/E.14_exec_执行器/E.14.14_声明式执行器.md"
+     },
+     {
+      "id": "E.14.15",
+      "name": "执行器接口与 RunCtx",
+      "desc": "M1 执行器契约、能力边界、注册表与测试替身",
+      "type": "实",
+      "src": "E.01, K276, K277",
+      "lvl": 3,
+      "children": [],
+      "path": "E_内核_engine/E.14_exec_执行器/E.14.15_执行器接口与_RunCtx.md"
      }
     ],
     "path": "E_内核_engine/E.14_exec_执行器/E.14_exec_执行器.md"

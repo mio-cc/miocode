@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 草稿 |
 | 素材 | 引01, 引03§4 |
-| 最后修改 | 2026-11-24 |
+| 最后修改 | 2026-11-27 |
 
 > 本文是内核核心接口的**唯一定义**（`P.09` K2）。`引01` §2、`引03` §4、`引_关键决定` 里的三个版本不再使用。
 
@@ -40,7 +40,7 @@
 | `tools`、`tools/builtin/*` | `gen`、`blob`、`obs`、`authz` | `exec`、`run` |
 | `mcp` | `gen`、`tools` | `exec`、`run` |
 | `ctxasm` | `gen`、`schema`、`blob`、`llm`（只用计数接口） | `exec`、`run` |
-| `exec`、`exec/*` | `gen`、`graph`、`schema`、`ctxasm`、`llm`、`tools` 的接口、`obs`、`blob`（`RunCtx` 用到 `obs.Usage`、`blob.Reader`） | `run`、`sched`、`store` |
+| `exec`、`exec/*` | `gen`、`graph`、`schema`、`ctxasm`、`llm`、`tools` 的接口、`obs`、`blob`（只用已落地的导出类型） | `run`、`sched`、`store` |
 | `sched` | `gen`、`graph`、`obs`、`exec` 的接口 | `exec` 的实现、`run` |
 | `run` | 以上全部（除 `orch`） | `internal/**` |
 | `orch` | `gen`、`graph`、`op`、`schema`、`authz`、`tools`、`exec`（接口） | `run` 的实现细节 |
@@ -48,7 +48,9 @@
 
 机器可读版是 `tools/depcheck/rules.yaml`（`G.03.01` §5.3）：上表改了，规则文件同一批改。
 
-## 2. 组装入口
+⑥a 不放开任何 import。⑥b 若接 Agent 输出校验，只按 K276 在 `G.03.01` 走 R21，同批在上表和规则文件单列 `engine/llm/structured`，不是整个 `llm/*`。
+
+## 2. 组装入口（⑦ 组装设计，不是 ⑥a 白名单）
 ```go
 // engine/engine.go
 type Deps struct {
@@ -81,92 +83,82 @@ func (e *Engine) Recover(ctx context.Context) error   // 启动时恢复未完�
 func (e *Engine) Close(ctx context.Context) error     // 优雅关闭：停止派发 → 等待在飞节点到安全点 → 刷事件
 ```
 
-## 3. 执行器接口（`engine/exec/executor.go`）
+## 3. 执行器和值（M1）
+以下是跨包签名的唯一定义；`E.14.15` 按此实现。它们是运行内存类型，不新增 `gen` 或线协议。`Kind()` 是注册键：内置原子节点用 NodeDef 的 `name`（如 `Agent`、`资源`；实际 YAML 不填 `entry`），编程式扩展用声明的 `impl.entry`。
+
 ```go
 type Executor interface {
-    Kind() string                                          // NodeDef.impl.entry，原子节点为中文类型名
-    Caps() Caps                                            // 声明需要哪些能力
-    Validate(n *graph.Node, g *graph.Graph, reg schema.View) []gen.Diag
+    Kind() string
+    Caps() Caps
+    Validate(n *graph.Node, g *graph.Graph, reg schema.View) []gen.Diag // 启动冻结预检，不收窄编辑态
     Run(rc RunCtx, in Inputs) (Outputs, error)
 }
-
-type Caps struct {
-    Model    bool   // 需要调用模型：只有 Agent 执行器可以为 true（INV-05，由 E.03.01 注册时检查）
-    Tools    bool   // 需要调用工具
-    Subgraph bool   // 会执行子图（循环、扇出、子图引用）
-    Ask      bool   // 会请求人工
-    Ledger   bool
-}
-
-// 可选能力
-type Resumable interface { Resume(rc RunCtx, in Inputs, cp Checkpoint) (Outputs, error) }
-type Cacheable interface { CacheKey(n *graph.Node, in Inputs) (key string, ok bool) }
-
-type Inputs  map[string]Value     // 键为端口名；multi 端口值为 Value{List}（C.04.04）
-type Outputs map[string]Value
+type Caps struct { Model, Tools bool }
+type Params map[string]any // 已按 默认值 → 实例值 → 提升端口值 求值的 JSON 快照
 
 type Value struct {
-    Type     string          `json:"type"`               // 实际数据类型，如 方案@1
-    Data     json.RawMessage `json:"data,omitempty"`
-    Ref      string          `json:"ref,omitempty"`      // 超过 8KB 转 ws://（E.08）
-    Taint    bool            `json:"taint,omitempty"`
-    TaintSrc []string        `json:"taint_src,omitempty"`
-    Partial  bool            `json:"partial,omitempty"`
+    Type string
+    Data any                 // 解码的 JSON；内联 null 是一个值，不等于端口缺席
+    Ref blob.Ref             // 工作区内容地址；若同时有 Data，只能是该内容的内联表示
+    Taint, Partial bool
+    TaintSrc []string
+    Inherit map[string]any   // 与业务 Data 分开，E.13.06
+}
+type Input struct {
+    Port string              // 目标逻辑端口；Slot 为实际动态插口（如 in[2]），普通端口为空
+    Slot string
+    EdgeID gen.Ulid
+    From gen.PortRef         // 上游节点和出口，不是污染来源
+    Value Value
+}
+type Inputs []Input          // 每条激活连线一项；单条值本身可以是 JSON 列表
+type Outputs map[string]Value // 只有实际激活的出口有键；nil 值载荷仍可激活出口
+
+type Cacheable interface { CacheKey(rc RunCtx, in Inputs) (string, bool) }
+type EarlyReady interface {
+    DeadlineAfter(p Params) time.Duration // 0 不设截止；正值由运行计时并唤醒
+    Early(p Params, expired bool) func(arrived, total int) bool
 }
 ```
+输入从冻结图组装：按逻辑端口名、端口内按 `C.04.04` 排（multi 按源 `pos.y`、`pos.x`，平局按边 ID；dynamic 按插口数字）；只取已到且激活的边，不补 null，不把一条列表值摊平成多条。普通端口至多一项。`Run` 和 `CacheKey` 收到同一份有序输入、有效参数及只读快照。`CacheKey` 必须覆盖所有影响输出或其元数据的条件，不确定就返回 `("", false)`；`Early` 返回 nil 走普通判定，其余与 `sched.ReadyInput.Early` 同型，不引入 `sched` 依赖。
 
-## 4. RunCtx（`engine/exec/runctx.go`）
+## 4. RunCtx（M1 最小运行边界）
 ```go
 type RunCtx interface {
-    context.Context                                  // 取消、超时、暂停（E.16.06）
-
-    // 位置与配置
-    Loc() gen.Loc                                    // C.06.05
+    context.Context
     RunID() string
+    Loc() gen.Loc
     Node() *graph.Node
-    Params() Params                                  // 默认值 ← 实例参数 ← 被提升参数的连线输入
-    Seed() int64
-    Replaying() bool                                 // 回放中：执行器不得产生任何外部调用（INV-13）
-
-    // 输出与观测
-    Emit(port string, v Value) error                 // 流式端口多次调用；阻塞即背压
-    Progress(frac float64, note string)
+    Params() Params
+    Meta() map[string]any                  // 分支表达式的只读运行元数据
+    View() schema.View                     // schema.Registry.Snapshot()，不是 Live()
+    HasOutput(port string) bool            // 冻结图中本出口有线，不等同于本次激活
+    HasProvider(name string) bool          // 只查冻结配置，不探活、不解密钥
+    Blobs() blob.Store                     // 运行限定的读写视图，非全局存储入口
     Log(level slog.Level, msg string, kv ...any)
-
-    // 状态
-    Checkpoint(state any) error                      // E.16.03
-    LoadCheckpoint(into any) (bool, error)
-
-    // 人与升级
-    Ask(req AskRequest) (AskResponse, error)         // 节点进入 waiting，阻塞到有结果（E.14.11.01）
-    Escalate(e Escalation) error
-
-    // 预算
-    Budget() BudgetView
-    Charge(u obs.Usage) error                        // 超预算返回 ErrBudgetExceeded
-
-    // 外部能力（按 Caps 授予；没声明的能力调用时返回 ErrCapDenied）
-    LLM(ref gen.ResourceRef) (llm.Client, error)     // 已包好：授权、资源池、重试、计量、录放
-    Tool(id string) (tools.Handle, error)            // 已包好：授权、幂等、资源池、裁剪、污染
-    Blobs() blob.Reader
-    Ledger(scope string) LedgerHandle
-    Subgraph(g *graph.Subgraph, in Inputs, opt SubOpts) (Outputs, error)
+    LLM(provider, model string) (llm.Client, error)
+    ToolRateLimit(id string) int           // 运行许可的每分钟上限；0 表示此层不限，不代表获准调用
+    Tool(id string, opt ToolOpts) (tools.Handle, error)
 }
-
-type SubOpts struct {
-    Scope    gen.Iter     // 本次子图执行的迭代号（轮次、份号）
-    Isolated bool         // 独立的局部账本
-    Budget   *obs.Budget  // 从父级划拨的额度
+type ToolOpts struct {
+    Scope string                 // 直接调用为空；Agent 用 turn/index，区分同参的两次调用
+    MinRisk tools.Risk           // 与声明取较高者
+    Rate int                     // 每分钟上限；0 沿用运行配置，只许收紧
+    Trim tools.TrimOpts
 }
 ```
+- `Caps` 是执行器声明，不是授权书。仅注册键 `Agent` 可声明 Model，只有该已注册执行器且运行允许时才发 `llm.Client`。工具同样须有 `Caps.Tools` 且工具在本运行许可范围。先检查再取句柄，拒绝返回 `ErrCapDenied`，后端调用为零。`Tool` 不暴露 `Impl`；`Handle.Call(rc, args, taint)` 仍做逐调用授权。⑥a 只交这些边界、能力门及测试替身，真实运行服务由 ⑥c/⑦ 注入。
+- `HasOutput` 读 `ScopeOf(nodeID).Out(nodeID, port)`；资源可据此检查 `items`，工具可区分 `endpoint`、`result` 或兼有。`View` 查钉住版本的角色卡，`Blobs` 读工作区列表、写长提示词；分支从 `Loc` 和 `Meta` 读环境，不访问时钟或全局图。
+- ⑥b 只在真实调用点增加**窄的类型接口**：例如只读模型规格返回 `llm.Caps`（不给装配节点 client），用 `ctxasm.Counter`、`ctxasm.Summarizer` 接装配，底座文本由组装传给提示词环境；内部摘要委托 Agent，不能把 `Caps.Model` 发给装配节点。模型/装配事件、流式输出的类型和接线在对应叶子复查；不要用 `any` 服务袋、空实现或 `panic("TODO")` 提前占位。
+- 回放、人工、升级、子图、检查点/恢复和预算系统不在本片接口中；需用时按 E.01-R5 增加。M1 不把 `Replaying()`、`Ask()`、`Subgraph()` 等远期设计当成已有能力。
 
 ## 5. 其他核心接口的位置
 | 接口 | 定义在 | 文档 |
 |---|---|---|
 | `store.Store` 及各仓库 | `engine/store/store.go` | `E.07.01` |
 | `blob.Store` | `engine/blob/blob.go` | `E.08` |
-| `llm.Client`、`llm.Provider` | `engine/llm/llm.go` | `E.10.01` |
-| `tools.Impl`、`tools.Handle`、`tools.Registry` | `engine/tools/tool.go` | `E.11.01` |
+| `llm.Client`、`llm.Registry` | `engine/llm/llm.go`、`engine/llm/registry.go` | `E.10.01` |
+| `tools.Impl`、`tools.Handle`、`tools.Registry` | `engine/tools/tool.go`、`engine/tools/handle.go`、`engine/tools/registry.go` | `E.11.01` |
 | `authz.Checker` | `engine/authz/check.go` | `E.06.02` |
 | `sched.Clock` | `engine/sched/clock.go` | `E.15.04` |
 
@@ -174,15 +166,16 @@ type SubOpts struct {
 - **E.01-R1** 执行器**不得**直接访问 store、HTTP、文件系统、环境变量、全局变量；一切外部能力从 `RunCtx` 拿（便于测试和回放）。
 - **E.01-R2** 执行器返回的错误必须用 `exec.Fail(class, err)` 包装，`class` 取 `C.11` §4（`G.05.01-R9`）。
 - **E.01-R3** 执行器不修改节点状态（`C.07-R4`）；状态只由调度器根据执行器的返回和 `RunCtx` 调用推进。
-- **E.01-R4** `Replaying()` 为真时，`LLM()`、`Tool()` 返回录放包装：直接给出事件日志里记录的结果，不发真实请求（INV-13）。执行器本身不需要判断回放，除了编排者（`E.17.04`）。
+- **E.01-R4** 回放不得发出真实模型或工具请求（INV-13）；录放适配与回放入口另由 `E.16.05` 落实，M1 不提供伪回放。
 - **E.01-R5** 接口变更是契约变更：按 `C.01` §5.2 的破坏性修改流程走，并同步本文。
 
-### 实施卡
-- 要建的文件：`engine/engine.go`、`engine/doc.go`、`engine/exec/executor.go`、`engine/exec/runctx.go`、`engine/exec/value.go`、`engine/exec/errors.go`。§1 表格的机器可读版 `tools/depcheck/rules.yaml` 和它的测试归 `G.03.01`（`P.09` K254）。
-- 测试用例：`E01-T1`（depcheck 对故意违规的包报错）移到 `G.03.01` 的 `G0301-T3`；`E01-T2` `Engine.New` 缺少必需依赖时返回明确错误；`E01-T3` 没声明 `Caps.Model` 的执行器调用 `rc.LLM` 返回 `ErrCapDenied`。
-- 允许使用的依赖：标准库、`gen`。
+### 实施归属（本规范不重复领文件）
+- `engine/engine.go`、`engine/doc.go` 与 `E01-T2`（缺必需依赖）归 ⑦ 总组装；本轮不实施 §2。
+- §3–4 的 `engine/exec` 根文件、能力门及 `exec/exectest` 归 `E.14.15`。`E01-T3`（无模型声明不能取 client）在该叶子实跑，与注册期 `E0301-T11` 分别验证；不是在 `schema` 放一个同名测试。
+- `tools/depcheck/rules.yaml` 与原 `E01-T1`（现 `G0301-T3`）仍归 `G.03.01`（K254）。
 
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-11-24 | §1 表补全 `exec`（`obs`、`blob`）、`sched`（`exec` 的接口）、`orch`（`gen`、`graph`）、`mcp`（`gen`），与 §3、§4 的接口一致；机器可读版 `rules.yaml` 和 `E01-T1` 移到 `G.03.01` | `P.09` K254 |
+| 2026-11-27 | §3–4 收敛为 M1 签名，明确能力门、扩展边界及测试归属 | K276 已登记；K277 本轮由主线登记 |
