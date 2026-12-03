@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 草稿 |
 | 素材 | 引01, 引03§4 |
-| 最后修改 | 2026-11-27 |
+| 最后修改 | 2026-11-28 |
 
 > 本文是内核核心接口的**唯一定义**（`P.09` K2）。`引01` §2、`引03` §4、`引_关键决定` 里的三个版本不再使用。
 
@@ -40,7 +40,7 @@
 | `tools`、`tools/builtin/*` | `gen`、`blob`、`obs`、`authz` | `exec`、`run` |
 | `mcp` | `gen`、`tools` | `exec`、`run` |
 | `ctxasm` | `gen`、`schema`、`blob`、`llm`（只用计数接口） | `exec`、`run` |
-| `exec`、`exec/*` | `gen`、`graph`、`schema`、`ctxasm`、`llm`、`tools` 的接口、`obs`、`blob`（只用已落地的导出类型） | `run`、`sched`、`store` |
+| `exec`、`exec/*` | `gen`、`graph`、`schema`、`ctxasm`、`llm`、`llm/structured`（输出校验）、`tools` 的接口、`obs`、`blob`（只用已落地的导出类型） | `run`、`sched`、`store` |
 | `sched` | `gen`、`graph`、`obs`、`exec` 的接口 | `exec` 的实现、`run` |
 | `run` | 以上全部（除 `orch`） | `internal/**` |
 | `orch` | `gen`、`graph`、`op`、`schema`、`authz`、`tools`、`exec`（接口） | `run` 的实现细节 |
@@ -48,7 +48,7 @@
 
 机器可读版是 `tools/depcheck/rules.yaml`（`G.03.01` §5.3）：上表改了，规则文件同一批改。
 
-⑥a 不放开任何 import。⑥b 若接 Agent 输出校验，只按 K276 在 `G.03.01` 走 R21，同批在上表和规则文件单列 `engine/llm/structured`，不是整个 `llm/*`。
+⑥a 不放开任何 import。⑥b 按 K276 在 `G.03.01` 走 R21：只给 `engine/exec/**` 加精确的 `engine/llm/structured`，不放开其他 llm 子包。
 
 ## 2. 组装入口（⑦ 组装设计，不是 ⑥a 白名单）
 ```go

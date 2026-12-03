@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | E.13 ctxasm 上下文装配 |
 | 下级 | 无 |
-| 状态 | 冻结 |
+| 状态 | 已审 |
 | 素材 | 引06 |
-| 最后修改 | 2026-11-27 |
+| 最后修改 | 2026-11-28 |
 
 ## 1. 职责
 内容超出预算时按配方的 `on_overflow` 处理：指针、摘要、截断、拒绝；并做 `transform: summary` 段的摘要。
@@ -50,7 +50,7 @@ func PointerText(name, text string, ref blob.Ref) string   // "【段名】一�
 2. 每段受自己的 `Budget` 上限约束（`floor(Budget × total)`）：超出的非必需、非锁定段按模式收缩。
 3. 总量仍超出：非必需、非锁定的段按优先级从低到高（数字大的先；同优先级时位置靠后的先）逐段收缩，直到不超出。必需段和锁定段不收缩：只剩它们还超出 → `ErrContextOverflow`（`C.13.01`：必需段被裁掉时直接失败）。
 4. 模式（收缩一段，目标是让总量不超出）：
-   - `pointer`（默认）：换成 `PointerText`；一句摘要取到第一个句号、问号、感叹号或换行，最多 80 字。
+   - `pointer`（默认）：换成 `PointerText`；先跳过空行、裸 `-`、以冒号结尾的容器行和独立的 `{`、`[`，有带值的行时从第一条取摘要；没有则沿用原文取句逻辑。一句摘要取到第一个句号、问号、感叹号或换行，最多 80 字。
    - `summarize`：目标少于 50 token 时按 `pointer`；否则 `Summarizer.Summarize(原文, nil, 目标)`。
    - `truncate`：从段尾截断到目标以内，末尾加"…（已截断，原文: ws://…）"。
    - `reject`：第 2、3 步一出现超出就返回 `ErrContextOverflow`。
@@ -72,7 +72,8 @@ func PointerText(name, text string, ref blob.Ref) string   // "【段名】一�
 4. 摘要走 `Summarizer`（内部执行路径和 `llm.call` 事件在 `E.14.03` 测）
 
 ### 实施卡
-- 要建 / 要改的文件：`engine/ctxasm/fit.go`、`engine/ctxasm/fit_test.go`
+- 要建 / 要改的文件：`engine/ctxasm/fit.go`、`engine/ctxasm/fit_test.go`、`engine/ctxasm/testdata/exec_packet.golden`
+- ⑥b 重开仅改指针取句；用 `TestPointerStructured/K274` 检查跳过 `- items:`，再跑已有 `TestAssemble/E1302-T1`。黄金文件只同步可见摘要及相应的段/包 token 数，引用不变；不修改生成测试或其他溢出模式。
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例：
   - `E1304-T1 pointer`：超出时低优先级段变成"【段名】一句摘要 [原文: ws://…]"，`Ref` 能读回原文，`Dropped` 一条
@@ -80,7 +81,9 @@ func PointerText(name, text string, ref blob.Ref) string   // "【段名】一�
   - `E1304-T3 truncate`：截断后不超出，末尾有原文引用
   - `E1304-T4 reject`：超出直接 `ErrContextOverflow`，类别 `user_input`
   - `E1304-T5 优先级与锁定`：先收缩优先级数字大的、同优先级先收缩靠后的；锁定段、必需段不动；只剩它们还超出时 `ErrContextOverflow`；段自己的 `Budget` 上限先生效
-- 在其他叶子跑的测试用例：`E1403-T2`（`E.14.03`，摘要产生内部执行路径和 `llm.call` 事件）、`E1402-T5`（`E.14.02`，pointer 时自动注入 `ws_read`）
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `E1403-T2 缓存与真实溢出`：`E.14.03` 验证装配委托；子 Agent 摘要单测为该叶 `E1403-T4`，运行事件持久化在 ⑥c。
+  - `E1402-T5 指针读取`：`E.14.02.01` 据可信包注入 `ws_read`。
 - 允许使用的依赖：标准库 + `G.10` 已登记依赖
 - 禁止事项：`G.02.05` 全部
 - 完成标志：`G.14` 全部条件
@@ -90,3 +93,4 @@ func PointerText(name, text string, ref blob.Ref) string   // "【段名】一�
 |---|---|---|
 | 2026-11-26 | 第 ⑤b 片（`m1-tools-ctx`）开工前复查：`Summarizer` 由第 ⑥ 片提供、本叶子用假实现测；注入 `ws_read` 交给 Agent 执行器；必需段不收缩；写明每种模式的取法和顺序；实施卡按 `G.02.06-R24` 重写；状态改为"已审" | `P.09` K271 |
 | 2026-11-27 | 状态改为"冻结"：第 ⑤b 片（`m1-tools-ctx`） squash 合并进代码仓库 `main`，提交 `615eb8b1256f0420807f72afa2cc11c02490caab`（`G.02.06-R21`） | `relay slice` 通过；评审 18 条全部符合（第 18 行按 `P.09` K274 修复后由 Codex 复核）；按 `G.08-R3` 由验证者合并 |
+| 2026-11-28 | 按 R21 重开：结构化指针摘要有可见变化，须更新精确黄金样例；不是仅改措辞 | K274；K278 候选 |

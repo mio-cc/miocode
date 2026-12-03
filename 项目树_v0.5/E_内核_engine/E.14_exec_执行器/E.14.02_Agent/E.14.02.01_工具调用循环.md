@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | E.14.02 Agent |
 | 下级 | 无 |
-| 状态 | 草稿 |
+| 状态 | 已审 |
 | 素材 | 引03 |
-| 最后修改 | 2026-11-22 |
+| 最后修改 | 2026-11-28 |
 
 ## 1. 职责
 实现模型调用和工具调用的循环：渲染提示词 → 调模型 → 执行工具 → 把结果加回消息 → 再调模型，直到得到最终结果或达到上限。
@@ -19,57 +19,22 @@
 ## 3. 继承的上级约束
 `E.14.02-R1`、INV-09、INV-14、`E.06.03`。
 
-## 4. 接口
-```go
-func (a *Agent) Run(rc exec.RunCtx, in exec.Inputs) (exec.Outputs, error)
-type agentCP struct { Turn int; MsgsRef string; Calls []string /* 已完成的幂等键 */ }
-```
+## 4. M1 运行接口
+`agent.Executor.Run(rc exec.RunCtx, in exec.Inputs) (exec.Outputs, error)` 只接 ephemeral；参数在 Validate 和 Run 都检查。context、model 各一份且完整；role、prompt 有连线时覆盖参数，tools 可多连。`LoadPacket(rc, input)` 只认当前运行激活边交来的装配包，不从 `Value.Data` 反推污染、锁段或 Pointers。取模型须经 `rc.LLM(provider, model)`。
 
-## 5. 行为
-```
-render = E.13.05.Render(packet, node)
-msgs = render.Messages; turn = 0
-loop:
-  turn++ ; if turn > max_turns → structural "超过最大轮数"
-  resp = rc.LLM(model).Complete(req{msgs, tools, output, reasoning})   // 已包好重试、计量
-  if resp.ToolCalls:
-      for each call (并行支持时并发执行，最多 3 个同时):
-          if calls_total > max_tool_calls → 不再执行工具，给模型一条消息"工具调用次数已用完，请直接给出结果"
-          h = rc.Tool(name)；res = h.Call(args, taint = packet.Taint)
-          msgs += tool 消息（摘要 + 片段 + 引用）
-      rc.Checkpoint(agentCP{turn, msgs 存工作区, calls})
-      continue
-  if 调用了内部工具 escalate → rc.Escalate(...)，结束本次执行（输出为空，升级端口带值）
-  out = E.14.02.03.Decode(resp)    // 结构化输出 + 修复重试
-  return {result: out}
-```
-- 工具调用失败：把错误摘要作为工具结果交给模型（"检索失败：超时"），由模型决定下一步；连续 3 次同一工具失败 → 结束并以 transient / structural 失败。
-- 模型的工具名不存在或参数不合 schema：作为工具结果返回错误说明（不计入失败次数），模型可以修正。
-- 恢复（`Resumable`）：从检查点读回消息和已完成的工具调用，继续下一轮；已完成的工具靠幂等键不会重复执行。
-
-## 6. 不变量
-- 每一轮模型调用都有 `llm.call` 事件
-- 工具调用次数不超过 `max_tool_calls`
-- 输出污染 = 上下文包污染 ∪ 工具结果污染（`E.06.03`）
-
-## 7. 错误处理
-模型错误由包装层重试（`E.10.09`）；重试耗尽按错误类别失败。
-
-## 8. 验收标准
-1. fake 模型脚本：两轮工具调用后给出结果
-2. 超过 max_tool_calls 时提示模型收尾
-3. 崩溃在第 2 轮后恢复，不重复第 1 轮的工具调用
-4. escalate 工具触发升级
+## 5. 从装配包到结果
+1. `prompt.Render` 用冻结视图、注入的 Base 和 Counter；`OutputSchema` 给出与 `View.TypeSchema` 同一快照的输出契约。`RecordPrompt` 成功后才可请求模型；每次实际调用（含修复）由策略 client 记 `llm.call`，执行器不重复记账。
+2. 只向模型声明已连接的受限工具；可信 `Packet.Pointers` 为真时按需补一次 `builtin:ws_read`。文本中的 `ws://`、伪造的端点名或 blob 存在本身均不授予读取权；引用必须在本运行 `Seen` 中。不支持必需工具的模型直接拒绝。
+3. `max_turns` 含修复轮；`max_tool_calls` 按模型调用项扣，未知名或参数不符也耗预算，但只回错误说明，不调工具、不累计执行失败。成功绑定 `rc.Tool(id, opts)` 后以 `turn/index` 限定范围，调用 `Handle.Call`。支持并行时每批至多三项，按模型给的次序回填摘要、片段和原文引用，不回填完整原文；累积污染与继承约束。
+4. 授权拒绝、取消立即结束；可反馈的执行错误由模型决定下一步，同一工具连续三次此类失败终止。次数用完撤下业务工具，提示模型直接收尾；模型轮数耗尽报 `structural`。终态交 `finishOutput`，只发布通过校验的 `result`。本片没有检查点、升级工具或 resident；原恢复、升级用例推后，不作本片门禁。
 
 ### 实施卡
-- 要建 / 要改的文件：`engine/exec/agent/loop.go`、`engine/exec/agent/agent.go`、`engine/exec/agent/loop_test.go`
-- 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
+- 要建 / 要改的文件：`engine/exec/agent/agent.go`、`engine/exec/agent/loop.go`、`engine/exec/agent/loop_test.go`
+- 不许碰的文件：输出校验、内部摘要适配器、`engine/exec` 根契约、运行层、`schema/`、`gen/`。
 - 测试用例：
-  - `E140201-T1 工具循环`
-  - `E140201-T2 调用上限`
-  - `E140201-T3 恢复`
-  - `E140201-T4 升级`
-  - `E140201-T5 工具错误回传`
-- 允许使用的依赖：标准库 + `G.10` 已登记依赖
-- 禁止事项：`G.02.05` 全部
-- 完成标志：`G.14` 全部条件
+  - `E140201-T1 工具循环`：脚本驱动模型、工具、终态；核对调用范围、消息顺序与污染。
+  - `E140201-T2 调用上限`：工具预算耗尽停止执行并要求收尾；模型轮数单独封顶。
+  - `E140201-T5 工具错误回传`：反馈可修正错误，重复执行失败有上限，拒权不降级成模型可重试的反馈。
+  - `E1402-T5 指针读取`：可信指针包自动注入 ws_read，用本运行引用读取原文；无指针不自动注入，跨运行引用不得触达后端。
+- 编号核对：分别对应 `TestE140201T1ToolLoop`、`TestE140201T2Budgets`、`TestE140201T5Failures`、`TestE1402T5RunPointer` 场景。验收还须让 relay 从测试源码读到带连字符的正式编号，不能只靠 Go 函数名。
+- 完成标志：上述单节点用例在前一叶的输出校验基础上通过；正式事件与运行数据的发布不在本叶验收。

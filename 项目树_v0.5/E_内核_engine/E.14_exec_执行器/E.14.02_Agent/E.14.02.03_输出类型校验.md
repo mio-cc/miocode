@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | E.14.02 Agent |
 | 下级 | 无 |
-| 状态 | 草稿 |
+| 状态 | 已审 |
 | 素材 | 引03 |
-| 最后修改 | 2026-11-22 |
+| 最后修改 | 2026-11-28 |
 
 ## 1. 职责
 保证 Agent 的输出符合 `output_schema`：结构化输出策略、修复、带错误反馈重试，以及"找不到就说找不到"。
@@ -19,35 +19,18 @@
 ## 3. 继承的上级约束
 `E.10.06`、`C.13.03-R3`。
 
-## 4. 接口
-```go
-func decodeOutput(rc exec.RunCtx, resp *llm.Resp, strat structured.Strategy, schema *jsonschema.Schema, retry int, msgs []llm.Message) (exec.Value, error)
-```
+## 4. 输出契约
+`finishOutput(rc exec.RunCtx, client llm.Client, req llm.Req, first *llm.Resp, strategy structured.Strategy, spec llm.OutputSpec, typ string, validator structured.Validator, repairs, remaining int) (exec.Value, error)` 接手本轮已返回的响应；`remaining` 不含本轮。输出类型、wire schema 和非空 validator 必须来自同一冻结视图，不得退化成只检查 JSON 语法。
 
-## 5. 行为
-- 校验不通过：把 `structured.Feedback(errs)` 作为 user 消息追加，重新调用模型（不带工具），最多 `repair_retry` 次；每次重试计入 `max_turns`。
-- 仍不通过：失败类别 `format_invalid`（按重试策略节点级重试一次，再失败则升级）。
-- 类型声明允许"未找到"（字段 `status` 的 enum 含"未找到"）时，规则段写明"找不到信息时 status 填未找到，不要编造"（`E.13.05`）。
-- 输出值 `Type` 写实际类型（`方案@1`），大于 8KB 存工作区。
-
-## 6. 不变量
-- 返回的 result 一定通过 schema 校验
-
-## 7. 错误处理
-`format_invalid` 带最后一次的校验错误列表，节点详情里可以查看。
-
-## 8. 验收标准
-1. 第一次输出缺必填字段、第二次修正通过
-2. 两次都失败后 format_invalid
-3. Partial 结果不出现在 result 上
+## 5. 校验与修复
+- 用 `structured.Decode`；缺响应、length、filtered 或仍有工具调用不能作为最终值。仅 `format_invalid` 可走修复：追加 `structured.Feedback`，去掉业务工具后 `structured.Prepare` 请求，最多 `min(repairs, remaining)` 次，协议自身的 emit 不算业务工具。没有剩余轮数不再调用模型。
+- 成功值带具体命名类型；按校验后 JSON 的字节数判断，≤8192 内联 `Data`（保留 JSON 数字），>8192 用 `rc.Blobs().Put` 保存原字节，仅返回 `Ref`。取消、模型或工作区错误原样或带 cause 传出；失败不发布部分结果，不在本叶做节点级重试或升级。
 
 ### 实施卡
 - 要建 / 要改的文件：`engine/exec/agent/output.go`、`engine/exec/agent/output_test.go`
-- 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
+- 不许碰的文件：`engine/llm/structured/`、循环实现、运行层、`schema/`、`gen/`。
 - 测试用例：
-  - `E140203-T1 修正重试`
-  - `E140203-T2 失败`
-  - `E140203-T3 大输出转引用`
-- 允许使用的依赖：标准库 + `G.10` 已登记依赖
-- 禁止事项：`G.02.05` 全部
-- 完成标志：`G.14` 全部条件
+  - `E140203-T1 修正重试`：缺必填字段后修正；断言反馈含字段、无业务工具、原请求不变。
+  - `E140203-T2 失败`：剩余零轮不调用、有一轮仍无效则 format_invalid；截断文本即使能解析也不得发布。
+  - `E140203-T3 大输出转引用`：8192 字节内联，8193 字节只给引用且可读回原字节。
+- 完成标志：先于工具循环独立跑通输出校验三例；依赖限 G.03.01 精确放行的 structured 包。

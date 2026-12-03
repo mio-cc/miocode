@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | G.03 仓库与目录规范 |
 | 下级 | 无 |
-| 状态 | 冻结 |
+| 状态 | 已审 |
 | 素材 | `G.03` §3、§4；`E.01` §1；`B.01` §2；INV-19；用户 2026-11-24（M0 补做） |
-| 最后修改 | 2026-11-24 |
+| 最后修改 | 2026-11-28 |
 
 ## 1. 职责
 实现 `go run ./tools/depcheck`：扫描仓库里所有 Go 包的 import，按 `tools/depcheck/rules.yaml` 检查依赖方向（`G.03-R2`–`R4`、`E.01` §1、`B.01` §2、INV-19），有违规时写出文件、行号和理由，退出码 1。替换 `O.01` 留下的桩（`G.02.06-R10`），`go run ./tools/build -check` 已经在调用它。
@@ -76,7 +76,7 @@ rules:
 | `engine/tools/**` | `allow` `gen/**`、`engine/blob/**`、`engine/obs/**`、`engine/authz/**`、`engine/tools/**` | 同上 |
 | `engine/mcp/**` | `allow` `gen/**`、`engine/tools/**`、`engine/mcp/**` | 同上 |
 | `engine/ctxasm/**` | `allow` `gen/**`、`engine/schema/**`、`engine/blob/**`、`engine/llm`、`engine/ctxasm/**` | 同上（`llm` 只用接口包，不用协议和录放） |
-| `engine/exec/**` | `allow` `gen/**`、`engine/graph/**`、`engine/schema/**`、`engine/ctxasm/**`、`engine/llm`、`engine/tools`、`engine/obs/**`、`engine/blob/**`、`engine/exec/**` | 同上 |
+| `engine/exec/**` | `allow` `gen/**`、`engine/graph/**`、`engine/schema/**`、`engine/ctxasm/**`、`engine/llm`、`engine/llm/structured`、`engine/tools`、`engine/obs/**`、`engine/blob/**`、`engine/exec/**` | 同上 |
 | `engine/sched/**` | `allow` `gen/**`、`engine/graph/**`、`engine/obs/**`、`engine/exec`、`engine/sched/**` | 同上 |
 | `engine/run/**` | `deny` `engine/orch/**` | 同上 |
 | `engine/orch/**` | `allow` `gen/**`、`engine/graph/**`、`engine/op/**`、`engine/schema/**`、`engine/authz/**`、`engine/tools/**`、`engine/exec`、`engine/orch/**` | 同上 |
@@ -103,8 +103,8 @@ rules:
 4. 规则文件写错时报错退出，不放行
 
 ### 实施卡
-- 要建 / 要改的文件：`tools/depcheck/main.go`、`tools/depcheck/rules.go`、`tools/depcheck/scan.go`、`tools/depcheck/rules.yaml`、`tools/depcheck/main_test.go`、`docs/checks.md`
-- `tools/depcheck/main.go` 现在是 `O.01` 留下的桩（`STUB(G.03)`），本叶子整体替换（`G.02.06-R10`，`P.09` K254）；`docs/checks.md` §3 删掉 depcheck 那一行
+- 要建 / 要改的文件：`tools/depcheck/rules.yaml`、`tools/depcheck/main_test.go`
+- ⑥b 按 R21 重开，限 §5.3 的 exec 行和 `G0301-T4` 对应的完整期望表。只增加一个精确包名；不改匹配算法、例外或其他规则。
 - 不许碰的文件：`schema/`、`gen/`、`engine/`、`internal/`、`cmd/`、`web/`、`tools/build/`、`tools/relay/`、`tools/ci/`
 - 测试用例：
   - `G0301-T1 规则文件`：合法的规则能加载；语法错报文件和行号；缺 `pkg`、缺 `why`、`allow` 和 `deny` 都没写、不认识的字段、模式写法不对（空段、`**` 不在末尾、以 `/` 开头）各自报错并写明第几条；`allow: []` 和不写 `allow` 不同
@@ -120,3 +120,4 @@ rules:
 |---|---|---|
 | 2026-11-24 | 新建：用户决定 M0 补做 depcheck；`G.03` 是规范、不能领取，实现单独成一个实施叶子；规则逐行对应 `E.01` §1、`B.01` §2；状态"已审" | `P.09` K254 |
 | 2026-11-24 | 状态改为"冻结"：squash 合并进代码仓库 `main`，提交 `3182ead75cb8da4196b7a254eb16a10ad975eae9`（`G.02.06-R21`） | `relay check` 通过；评审 9 行，1 条不符合（仓库自检按 `pkg` 去重、没有逐条核对）、1 条有疑问（交付记录的规则条数）已修并复核；按 `G.08-R3` 由验证者合并 |
+| 2026-11-28 | 按 R21 从冻结改回已审；输出校验依赖要求改动规则和仓库自检，不适用 stale --accept | K276；K278 候选 |
