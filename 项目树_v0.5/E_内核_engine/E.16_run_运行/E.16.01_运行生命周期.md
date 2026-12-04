@@ -64,7 +64,7 @@ type Snapshot struct {
 - 同一运行同时只有一个调度循环（租约保证）
 
 ## 7. 错误处理
-快照冻结失败（校验 error）：返回 422 `invalid_graph`，不创建运行；执行器 panic：该节点 failed（internal），不影响其他节点（`G.05.01-R7`）。
+快照冻结失败（校验 error）：返回 422 `invalid_graph`，不创建运行；冻结预检拒绝（缺执行器、参数在 M1 不受支持）：返回 422 `run_unsupported`，`details` 为 `{node, reason: executor_missing|param_unsupported, param?}`，不创建 run、不写 `run.created`（`P.09` K256、K280）；执行器 panic：该节点 failed（internal），不影响其他节点（`G.05.01-R7`）。
 
 ## 8. 验收标准
 1. M1 用假执行器跑直线图至 `done`（K265），全程使用启动快照；闭环迭代模板与 `E.16.02` 热更新留到 M2 随循环验收（K276）。
@@ -89,7 +89,7 @@ type Snapshot struct {
 | 来源 | ⑥c 要用真实运行路径证明的结果 |
 |---|---|
 | `E1403-T1` | 原子发布完整可信包、Seen 和 `ctx.assembled`；按激活边的生产者执行/出口读取。不同迭代、相同公开值但不同段元数据不可串读；失败不发布、不激活。 |
-| `E1403-T2` | 真正命中后恢复完整输出、引用权限和可信包，再投影为 `cached`；不能恢复就实际执行，不得只改状态。 |
+| `E1403-T2` | **M2（K284）**：正向命中后恢复完整输出、引用权限和可信包再投影为 `cached`，随重执行入口验收。⑥c 只验反向：不同 RunID / Loc / 节点不命中，`done` 不变 `cached`；不能恢复就实际执行，不得只改状态。 |
 | `E1403-T4` | 内部摘要有独立子执行位置，取消传递、usage 和终态可追溯，每次实际调用仅一条持久化 `llm.call`；⑥b 钩子测试不能代替。 |
 
 `E1601-T3` 另设两个独立的 M1 预检场景，不占用上述来源编号：
@@ -98,7 +98,7 @@ type Snapshot struct {
 - **执行器注册**：13 种内置节点均可加载、搭图和编辑。用同一张参数有效的图，仅切换所需执行器的注册状态：缺注册时冻结拒绝且不创建 run，全部注册时通过此项预检；不要求注册全部 13 种才能编辑或启动该图。
 
 ### 实施卡
-- 要建 / 要改的文件：`engine/run/manager.go`、`engine/run/run.go`、`engine/run/loop.go`、`engine/run/snapshot.go`、`engine/run/runctx.go`、`engine/run/run_test.go`
+- 要建 / 要改的文件：`engine/run/manager.go`、`engine/run/run.go`、`engine/run/loop.go`、`engine/run/snapshot.go`、`engine/run/runctx.go`、`engine/run/control.go`、`engine/run/adapter.go`、`engine/run/run_test.go`（K280：`control.go` 为包内带原因根取消、暂停闸门与安全点等待，`runctx.go` 的 `LLM` / `Tool` 入口经它进安全点；`adapter.go` 为 K279 工具记录映射与 K285 的 `llm.call` `text`、`llm.fallback` `kind` 写入）
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例：
   - `E1601-T1 模板全流程`：M1 假执行器直线图；完整闭环模板留到 M2
@@ -108,7 +108,7 @@ type Snapshot struct {
   - `E1601-T5 终态一致`
   - `E1601-T9 适配器记录`：接 `C.06.02` §5.1（K279），用真实 Handle 与受控替身核对 succeeded/failed/deduplicated 到四种事件状态的映射；失败和拒绝的 result_ref 可从本运行授权的工作区读出脱敏错误，另一运行即使知道相同引用也不能获得读取权；未知状态或写入失败不得发布结果；取消后 Finish/OnCall 恰一次，迟到结果不激活。此用例待本叶设计完整定稿后实施。
   - `E1403-T1 运行发布交接`：上述 ⑥b 接收项。
-  - `E1403-T2 缓存命中与投影`：上述 ⑥b 接收项。
+  - `E1403-T2 缓存反向`：⑥c 只验不命中与不伪造 `cached`；正向命中移到 M2（K284）。
   - `E1403-T4 内部摘要运行记录`：上述 ⑥b 接收项。
 - 允许使用的依赖：标准库 + `G.10` 已登记依赖
 - 禁止事项：`G.02.05` 全部
@@ -118,3 +118,4 @@ type Snapshot struct {
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-04 | 接收 `C.06.02` §5.1 的运行记录验收 E1601-T9；状态仍为草稿，不据此领取 | `P.09` K279；⑥c 前置契约修复 |
+| 2026-12-04 | K280 定控制接缝与白名单、冻结预检错误码 `run_unsupported`；K284 将 E1403-T2 正向命中移到 M2；状态仍为草稿，待 C.11、C.06.02 契约修复冻结后改已审 | `P.09` K280、K284 |

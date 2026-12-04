@@ -56,7 +56,7 @@ runCtx（WithCancelCause）
 4. goleak 通过
 
 ### 实施卡
-- 要建 / 要改的文件：`engine/run/cancel.go`、`engine/run/cancel_test.go`
+- 要建 / 要改的文件：`engine/run/cancel.go`、`engine/run/cancel_test.go`（只调用 `E.16.01` 的 `control.go` 接缝，不改 `loop.go`、`runctx.go`、`control.go`；接缝不足时上报，K280）
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例：
   - `E1606-T1 硬取消`：包含 `C.06.02` §5.1 / K279 的取消后真实工具账本与调用事件恰一次、失败引用可读、迟到输出不激活；和 `E1601-T9` 联测，不用假事件代替。
@@ -71,3 +71,4 @@ runCtx（WithCancelCause）
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-04 | E1606-T1 接收工具取消后真实记录与迟到结果联测；状态仍为草稿，白名单接缝待定 | `P.09` K279；⑥c 前置契约修复 |
+| 2026-12-04 | K280 定接缝归 `E.16.01`，本叶白名单不扩；状态仍为草稿，排在 `E.16.01` 之后 | `P.09` K280 |
