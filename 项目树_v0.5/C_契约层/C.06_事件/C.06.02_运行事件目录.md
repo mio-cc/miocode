@@ -128,6 +128,7 @@
 - 不许碰的文件：`gen/`、`engine/`、`internal/`、`web/`、`cmd/`、`tools/relay/`、`tools/build/`
 - 本次 R21 修复范围：保留原文件与原用例，仅追加 cancelled 原因及 schema 次版本、追加正反测试向量和独立断言。不得手改生成物；执行 `go run ./tools/gen` 检查生成一致（本次条件枚举不改变 Go / TS 的 `DataNodeState.Cause` 任意 JSON 类型），如出现未在白名单内的输出差异，停下上报，不扩大范围。
 - 本次 R21 修复范围（K285）：保留原文件与 T1–T4 原用例，仅追加 strategy 枚举值、`llm.fallback` 的 `kind` 条件分支与正反向量；`gen/types.go`、`web/src/lib/protocol/generated/` 只能由 `go run ./tools/gen` 重新生成，不得手改；不改 `engine/` 的产生方（运行适配在 `E.16.01`），不新增事件名。生成输出出现白名单外差异时停下上报。
+  - 本次修复的生成物与前端别名逐个列出（Q2 答复，`G.02.06-R24` ④）：`gen/types.go`、`web/src/lib/protocol/generated/types.ts`、`web/src/lib/protocol/generated/wire.ts`，只能由 `go run ./tools/gen` 生成，重跑须为“改了 0 个”；`web/src/lib/protocol/types.ts` 只许追加 `DataLlmFallbackFrom`、`DataLlmFallbackTo` 两个 `FromWire<gen.…>` 别名，不改、不删、不重排其他别名，不动 `mapping.test.ts`（`W0403-T9` 不放宽），别名单独一个提交。不改成 `$ref` 共用类型。`relay check C.06.02` 的 ①② 只因这 3 个生成物、`types.ts` 和派单文件 `沟通.md` 报错时，不算失败；⑦ 须通过。
 - 测试用例：
   - `C0602-T1 事件名单`：`kind` 枚举恰好是 §2–§8 的 39 个，每个的级别（P / S / E）与表一致（名单和级别写在测试里）
   - `C0602-T2 事件向量`：每个 kind 至少一个合法事件；反例至少有：缺必填字段、`data` 多出字段、E 级 `seq` 不为 0、P 级 `seq` 为 0、`node.state` 的 `to` 不在 `NodeState`、`run.status` 的 `to` 不在 `RunStatus`、`*_ref` 不是 `ws://` 引用；合法的都通过，不合法的在 `error_at` 下报错
@@ -149,3 +150,4 @@
 | 2026-12-04 | 按 R21 重开为已审：兼容新增失败收束原因、次版本升至 1.1；保留工具事件状态/必填引用，明确运行适配并增加两组正反例 | `P.09` K279；用户确认继续 ⑥c，验收与冻结待正式执行 |
 | 2026-12-04 | 再冻结：独立验证者 squash 合并并核实远端 `f959c77bb10cdcc718f57e6db58fd81d39ed3ca7`；完整七项、补充门禁与8条独立评审通过 | `G.02.06-R21`；只覆盖本次契约修复，运行联测仍待实施 |
 | 2026-12-04 | 按 R21 重开为已审：`llm.call.strategy` 加 `text`，`llm.fallback` 加 `kind: strategy\|target`，次版本升至 1.2；新增 C0602-T5，T3 版本断言同步 | `P.09` K285 |
+| 2026-12-04 | 补登 K285 修复范围：逐个写出 3 个生成物与 `types.ts` 两个别名的限定，写明 `沟通.md` 不计入；状态仍为已审，待 B2 独立验证合并后冻结 | 沟通.md Q2 答复 |

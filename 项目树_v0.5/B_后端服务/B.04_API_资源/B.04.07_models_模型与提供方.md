@@ -54,14 +54,16 @@
 
 ### 实施卡
 - 要建 / 要改的文件：`internal/api/models.go`、`internal/api/providers.go`、`internal/api/providers_test.go`、`internal/api/connections.go`、`internal/api/connections_test.go`
+  - M1 白名单（Q9 答复）：只有 `internal/api/models.go`、`internal/api/models_test.go`；其余文件随 M2 用例开放
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例：
-  - `B0407-T1 增删改`
-  - `B0407-T2 密钥不回显、不落日志`
-  - `B0407-T3 测试连接`
-  - `B0407-T4 删除被引用 409`
-  - `B0407-T5 连接`：新建带 `secrets` → 响应和请求日志里都没有明文、只有 `secret_tails`；`PUT` 不带 `secrets` 时密钥不变；`/test` 返回 `models`；`/usages` 列出引用它的图和包；被引用时删除 409
-  - `B0407-T6 两条路径同一份数据`：经 `/connections` 新建的模型连接在 `/providers` 里可见，反之亦然（`C.16-R9`）
+  - `B0407-T1 增删改`（M2）
+  - `B0407-T2 密钥不回显、不落日志`：另断言 `GET /models` 产出的每个 `ref` 都符合 `<提供方>/<模型 id>`（按第一个 `/` 分开，两段非空），用 `sessions.go` 里的包内检查函数，不新建文件（Q8 答复）
+  - `B0407-T3 测试连接`（M2）
+  - `B0407-T4 删除被引用 409`（M2）
+  - `B0407-T5 连接`（M2）：新建带 `secrets` → 响应和请求日志里都没有明文、只有 `secret_tails`；`PUT` 不带 `secrets` 时密钥不变；`/test` 返回 `models`；`/usages` 列出引用它的图和包；被引用时删除 409
+  - `B0407-T6 两条路径同一份数据`（M2）：经 `/connections` 新建的模型连接在 `/providers` 里可见，反之亦然（`C.16-R9`）
+  - 标 M2 的用例原编号不变，⑦ 片 relay check ⑤ 只统计 M1 用例（Q9 答复，`G.02.06-R24` ③）
 - 允许使用的依赖：标准库 + `G.10` 已登记依赖
 - 禁止事项：`G.02.05` 全部
 - 完成标志：`G.14` 全部条件
@@ -73,3 +75,4 @@
 | 2026-11-23 | §5 写明前端只用 `/connections`，`/providers` 为旧路径 | 第 9 棒写 `W.09.04`；`P.09` K144 |
 | 2026-11-23 | §4 补 `/connections`、`/connection-types` 接口及实施卡（`C.16` 已定义、前端在用，但本文没有登记） | W 全枝复查；`P.09` K178 |
 | 2026-11-24 | `POST /providers` 的请求体改为提供方配置（按协议，ADR-011） | `P.09` K250 |
+| 2026-12-04 | M1 白名单收窄为 `models.go`、`models_test.go`；T2 加 `ref` 写法断言（共用 `sessions.go` 检查函数）；T1、T3–T6 标 M2 | 沟通.md Q8、Q9 答复 |

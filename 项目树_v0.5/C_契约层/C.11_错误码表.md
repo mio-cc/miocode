@@ -154,6 +154,7 @@ V12:
 ### 实施卡
 - 要建 / 要改的文件：`schema/errors.schema.json`、`schema/builtin/messages/errors.zh.yaml`、`schema/builtin/messages/diags.zh.yaml`、`schema/examples/manifest.yaml`、`schema/examples/errors/graph_conflict.json`、`schema/examples/errors/diag_v12_warn.json`、`schema/examples/invalid/error_unknown_code.json`、`schema/examples/invalid/diag_code_v99.json`、`tools/schemacheck/errors_test.go`
 - 本次 R21 修复范围（K280）：保留原文件与原用例，只在 `ApiErrorCode` 追加 `run_unsupported`，`errors.zh.yaml` 追加一行文案（提示 M2 起可运行），`errors.schema.json` 的 `x-version` 1.0 → 1.1，`C11-T1` 期望值同步追加；`gen/consts.go`、`web/src/lib/protocol/generated/` 只能由 `go run ./tools/gen` 重新生成，不得手改；不改 `internal/`（`statusOf` 由返回该码的接口叶子补）、不新增诊断码。生成输出出现白名单外差异时停下上报。
+  - 本次修复的生成物逐个列出（Q1 答复，`G.02.06-R24` ④：逐个写出的文件不受“不许碰”目录排除）：`gen/consts.go`、`web/src/lib/protocol/generated/consts.ts`、`web/src/lib/protocol/generated/types.ts`、`web/src/lib/i18n/generated/messages.ts`。只能由 `go run ./tools/gen` 生成；独立验证者重跑须为“改了 0 个”，并确认生成物恰为这 4 个。`relay check C.11` 的 ①② 只因这 4 个文件和代码仓库的派单文件 `沟通.md` 报错时，不算失败；`沟通.md` 不算叶子改动，不得提交进修复分支。
 - 不许碰的文件：`gen/`、`engine/`、`internal/`、`web/`、`cmd/`、`tools/relay/`、`tools/build/`
 - 测试用例：
   - `C11-T1 枚举`：`ApiErrorCode`、`FailureClass`、`DiagCode` 与 §3、§4、§5 的表一致（测试里照本文写一份期望值）
@@ -173,3 +174,4 @@ V12:
 | 2026-11-23 | 错误响应、`Diag` 加 `additionalProperties: false`，`details` 标 `x-open`；新增 `ApiErrorCode`、`FailureClass`、`DiagCode`、`DiagLevel` 枚举的 JSON；新增 §6 文案文件（`diags.zh.yaml` 的格式，归本文）；实施卡改为机器可读写法 | `P.09` K201、K204、K206 |
 | 2026-11-23 | 状态改为"冻结"：第 2 片（契约片 `m0-contract`）squash 合并进代码仓库 `main`，提交 `34b28fbd47004406cbf3c643947c445bd223be65`（`G.02.06-R21`、`R23`） | 整片验证通过；整片评审 12 条，`C.01` 一条不符合（示例清单路径在 Windows 上可跳出目录）已修复并复核；按 `G.08-R3` 由验证者合并 |
 | 2026-12-04 | 按 R21 重开为已审：兼容新增 422 `run_unsupported`（冻结预检拒绝），`errors.schema.json` 次版本升至 1.1；原用例保留，生成物只经 `tools/gen` | `P.09` K280、K256 |
+| 2026-12-04 | 补登修复范围：逐个写出 4 个生成物（含 `messages.ts`），写明 `沟通.md` 不计入；状态仍为已审，待 B1 独立验证合并后冻结 | 沟通.md Q1 答复 |

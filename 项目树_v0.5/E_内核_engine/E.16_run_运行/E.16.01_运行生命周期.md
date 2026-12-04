@@ -57,7 +57,10 @@ type Snapshot struct {
 
 - **复查时并入（`P.09` K265）**：状态投影（节点状态、时间线）、`Replay`、视图快照（`hx_run_views`，每 2 秒或 200 条事件一份，存工作区）从 `E.09.01` 移来，`E0901-T3`（`C07-T2` 重放一致）在本叶子跑；背压（流式输出、扇出向下游传值走有界 channel，容量 = 下游并发 × 2）从 `E.15.02` 移来；用 `E.09.01` 的 `Writer`、`E.15` 的 `Judge`、`Queue`、`PoolSet`。M1 的验收改用假执行器跑直线图（闭环迭代模板要循环、扇出，M2）；没有执行器的节点在冻结时拒绝，错误码和文案复查时定（K256）。
 
-- **K279 契约接收（本叶仍为草稿）**：按 `C.06.02` §3、§5.1 收束未处理失败并映射工具调用状态；缺少失败结果引用时先写脱敏错误内容，不能虚构 `result_ref`。对应 `E1601-T9` 验收；正式实施前必须解决运行缓存接缝与候选白名单问题，不以此段视为整叶已审。
+- **K279 契约接收（本叶仍为草稿）**：按 `C.06.02` §3、§5.1 收束未处理失败并映射工具调用状态；缺少失败结果引用时先写脱敏错误内容，不能虚构 `result_ref`。对应 `E1601-T9` 验收。
+  - **缓存（K284，Q6 答复）**：M1 运行层不调用缓存查找，也不接 `exec` 的 CacheKey，节点一律实际执行。`E1403-T2` 在 ⑥c 只断言不命中、`done` 不变 `cached`。缓存键是否含 RunID/Loc、`idle→cached` 是否可达，随 M2 复查一起定。
+  - **queued 时机**：先按 `C.07` 现有状态机，不在运行层另造时机。和 `E.15` 的统一裁决由设计方另行答复，答复之前本叶不改已审，也不实现调度相关的猜测逻辑。
+  - 白名单已按 Q3、Q4 答复补登（见实施卡）。
 
 ## 6. 不变量
 - 运行状态只按 `C.07` §2 转换
@@ -98,7 +101,11 @@ type Snapshot struct {
 - **执行器注册**：13 种内置节点均可加载、搭图和编辑。用同一张参数有效的图，仅切换所需执行器的注册状态：缺注册时冻结拒绝且不创建 run，全部注册时通过此项预检；不要求注册全部 13 种才能编辑或启动该图。
 
 ### 实施卡
-- 要建 / 要改的文件：`engine/run/manager.go`、`engine/run/run.go`、`engine/run/loop.go`、`engine/run/snapshot.go`、`engine/run/runctx.go`、`engine/run/control.go`、`engine/run/adapter.go`、`engine/run/run_test.go`（K280：`control.go` 为包内带原因根取消、暂停闸门与安全点等待，`runctx.go` 的 `LLM` / `Tool` 入口经它进安全点；`adapter.go` 为 K279 工具记录映射与 K285 的 `llm.call` `text`、`llm.fallback` `kind` 写入）
+- 要建 / 要改的文件：`engine/run/manager.go`、`engine/run/run.go`、`engine/run/start.go`、`engine/run/loop.go`、`engine/run/snapshot.go`、`engine/run/projection.go`、`engine/run/views.go`、`engine/run/runctx.go`、`engine/run/control.go`、`engine/run/adapter.go`、`engine/run/run_test.go`、`engine/run/start_test.go`、`engine/run/projection_test.go`、`engine/run/views_test.go`、`engine/run/snapshot_test.go`（K280；Q3 答复）
+  - `start.go`：启动事务，顺序照 §5 第 1 条。`projection.go`：K265 状态投影与 `Replay`，`E0901-T3` 在 `projection_test.go` 跑。`views.go`：视图快照，每 2 秒或 200 条事件一份。`snapshot.go` 含 `shape=dict` 参数预检（`param_unsupported`，`param: "shape"`）。
+  - `adapter.go` 用单数（候选的 `adapters.go` 改名），负责 K279 工具记录映射与 K285 的 `llm.call` `text`、`llm.fallback` `kind` 写入。
+  - `control.go` 的包内接缝，全部不导出，共 5 项（Q4 答复）：① 带原因的根取消；② 暂停/继续闸门；③ 安全点等待（`rc.LLM / Tool / Emit / Checkpoint` 经它阻塞）；④ 按执行的子 context 取消（带 cause，供 `E.16.06` 软取消 `first_satisfied` / `k_of_n_satisfied` 使用）；⑤ 迟到结果丢弃（取消后到达的结果不激活下游，K274 收尾不变）。候选的 `CancelControl` 移到这里并改为不导出。`E.16.06` 的 `cancel.go` 只做硬取消、软取消的编排，不扩白名单。
+  - 卡内用例编号不变，可以按文件分散到上述测试文件，relay check ⑤ 按编号统计覆盖。候选代码只作参考，不整体搬过来。
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例：
   - `E1601-T1 模板全流程`：M1 假执行器直线图；完整闭环模板留到 M2
@@ -119,3 +126,4 @@ type Snapshot struct {
 |---|---|---|
 | 2026-12-04 | 接收 `C.06.02` §5.1 的运行记录验收 E1601-T9；状态仍为草稿，不据此领取 | `P.09` K279；⑥c 前置契约修复 |
 | 2026-12-04 | K280 定控制接缝与白名单、冻结预检错误码 `run_unsupported`；K284 将 E1403-T2 正向命中移到 M2；状态仍为草稿，待 C.11、C.06.02 契约修复冻结后改已审 | `P.09` K280、K284 |
+| 2026-12-04 | 补登白名单（start/projection/views 及 4 个测试文件，`adapter.go` 单数）、control.go 5 项包内接缝、M1 不查缓存结论；queued 时机与 E.15 统一裁决待答复，状态仍为草稿 | 沟通.md Q3、Q4、Q6 答复 |
