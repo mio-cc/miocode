@@ -6,7 +6,7 @@
 | 类型 | 实施 |
 | 上级 | W.04 协议层 |
 | 下级 | 无 |
-| 状态 | 已审 |
+| 状态 | 冻结 |
 | 素材 | 设18 §8.4（运行事件流）；引09 §3.5（断线重连）、§4（`subscribe`）；`B.05.02`–`B.05.04`；`C.06.01` §4；`P.09` K83、K86、K300、K306 |
 | 最后修改 | 2026-11-27 |
 
@@ -170,3 +170,4 @@ export function createSseParser(onFrame: (f: SseFrame) => void, onBytes: () => v
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-11-27 | 状态改为"已审"；实施卡按 `G.02.06-R24` 重写，纳入 `assemble.ts` 与 `index.ts` 完整导出并补 `W0402-T17` | M1 第 ⑩a 片 `m1-web-proto` 复查（`P.09` K300、K306） |
+| 2026-12-04 | 状态改为"冻结"：片 `slice/m1-web-proto` squash 合并进代码仓库 `main`，提交 `39bbf7cbcb38e7561eb00eb71bed44da7b9ed888`（`G.02.06-R21`） | 人工授权例外：实施方评审（`docs/relay/m1-web-proto.review.md`），relay slice 整片检查与 origin/main gitleaks 通过 |

@@ -6,7 +6,7 @@
 | 类型 | 实施 |
 | 上级 | W.04 协议层 |
 | 下级 | 无 |
-| 状态 | 已审 |
+| 状态 | 冻结 |
 | 素材 | 设18 §8.4（Op 提交部分）；引09 §1（幂等）、§4（`HarnessClient`）；`B.03.01`–`B.03.05`；`P.09` K235、K306 |
 | 最后修改 | 2026-11-27 |
 
@@ -172,3 +172,4 @@ export function isUlid(s: string): s is Ulid;        // ^[0-9A-HJKMNP-TV-Z]{26}$
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-11-27 | 状态改为"已审"；§4 `ApiErrorCode` 改从 `./types` 导入；实施卡按 `G.02.06-R24` 重写，首建 `web/src/state/deps.ts` 与 `web/src/env.d.ts`，说明按类型映射表 | M1 第 ⑩a 片 `m1-web-proto` 复查（`P.09` K306） |
+| 2026-12-04 | 状态改为"冻结"：片 `slice/m1-web-proto` squash 合并进代码仓库 `main`，提交 `39bbf7cbcb38e7561eb00eb71bed44da7b9ed888`（`G.02.06-R21`） | 人工授权例外：实施方评审（`docs/relay/m1-web-proto.review.md`），relay slice 整片检查与 origin/main gitleaks 通过 |

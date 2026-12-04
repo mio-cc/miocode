@@ -6,7 +6,7 @@
 | 类型 | 实施 |
 | 上级 | W.04 协议层 |
 | 下级 | 无 |
-| 状态 | 已审 |
+| 状态 | 冻结 |
 | 素材 | 新；`U.14.05`；`B.04.14`（`/health` 不需要鉴权）；`B.05.03`（心跳、关闭帧）；`P.09` K91、K306 |
 | 最后修改 | 2026-11-27 |
 
@@ -145,3 +145,4 @@ export function bindNet(c: Connectivity, ui: { setNet(n: NetState): void }): () 
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-11-27 | 状态改为"已审"；实施卡按 `G.02.06-R24` 重写，`W0405-T8`–`T10` Playwright 用例移入第 ⑫ 片 `W.12` | M1 第 ⑩a 片 `m1-web-proto` 复查（`P.09` K306） |
+| 2026-12-04 | 状态改为"冻结"：片 `slice/m1-web-proto` squash 合并进代码仓库 `main`，提交 `39bbf7cbcb38e7561eb00eb71bed44da7b9ed888`（`G.02.06-R21`） | 人工授权例外：实施方评审（`docs/relay/m1-web-proto.review.md`），relay slice 整片检查与 origin/main gitleaks 通过 |
