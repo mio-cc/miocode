@@ -312,8 +312,8 @@ demo 与本文一致、照搬的：`刚刚` / `N 分钟前` / `N 小时前` / `�
 7. 生产构建里 `lib/i18n` 的体积不超过 §9。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/lib/i18n/index.ts`、`web/src/lib/i18n/t.ts`、`web/src/lib/i18n/t.test.ts`、`web/src/lib/i18n/zh.ts`、`web/src/lib/i18n/zh.test.ts`、`web/src/lib/i18n/terms.ts`、`web/src/lib/i18n/format.ts`、`web/src/lib/i18n/format.test.ts`、`web/src/lib/i18n/clock.ts`、`web/src/lib/i18n/clock.test.ts`、`web/src/lib/i18n/RelTime.tsx`、`web/src/lib/i18n/RelTime.test.tsx`、`web/src/lib/i18n/errors.ts`、`web/src/lib/i18n/errors.test.ts`、`web/src/lib/i18n/messages.test.ts`、`web/tests/lint/no-cjk-literal/ok/src/ok.tsx`、`web/tests/lint/no-cjk-literal/bad/src/bad-str.ts`、`web/tests/lint/no-cjk-literal/bad/src/bad-tpl.ts`、`web/tests/lint/no-cjk-literal/bad/src/bad-jsx.tsx`、`web/tests/kit/time.ts`、`web/tests/kit/setup.ts`。
-- 说明：`web/tests/kit/time.ts` 与 `setup.ts` 接入 `setClock` 并在测试后恢复 `setClock(null)`；`web/src/lib/i18n/generated/messages.ts` 已由冻结的 `C.14` 生成，本叶子只读不改；`hx/no-cjk-literal` 规则实现已在同片前序叶子 `W.12` 落地，本叶子补齐样例目录并通过 `W10-T14` 验收（`P.09` K300）。
+- 要建 / 要改的文件：`web/src/lib/i18n/index.ts`、`web/src/lib/i18n/t.ts`、`web/src/lib/i18n/t.test.ts`、`web/src/lib/i18n/zh.ts`、`web/src/lib/i18n/zh.test.ts`、`web/src/lib/i18n/terms.ts`、`web/src/lib/i18n/format.ts`、`web/src/lib/i18n/format.test.ts`、`web/src/lib/i18n/clock.ts`、`web/src/lib/i18n/clock.test.ts`、`web/src/lib/i18n/RelTime.tsx`、`web/src/lib/i18n/RelTime.test.tsx`、`web/src/lib/i18n/errors.ts`、`web/src/lib/i18n/errors.test.ts`、`web/src/lib/i18n/messages.test.ts`、`web/tests/lint/no-cjk-literal/ok/src/ok.tsx`、`web/tests/lint/no-cjk-literal/bad/src/bad-str.ts`、`web/tests/lint/no-cjk-literal/bad/src/bad-tpl.ts`、`web/tests/lint/no-cjk-literal/bad/src/bad-jsx.tsx`、`web/tests/kit/time.ts`、`web/tests/kit/setup.ts`、`web/vitest.config.ts`（仅允许把 `src/lib/i18n/zh.test.ts` 加入 `NODE_DIRS`）。
+- 说明：`W10-T14` 经 ESLint Node API 运行，与 DOM 无关，归 node 项目（2026-12-04 裁决，阈值与断言不变）；`web/tests/kit/time.ts` 与 `setup.ts` 接入 `setClock` 并在测试后恢复 `setClock(null)`；`web/src/lib/i18n/generated/messages.ts` 已由冻结的 `C.14` 生成，本叶子只读不改；`hx/no-cjk-literal` 规则实现已在同片前序叶子 `W.12` 落地，本叶子补齐样例目录并通过 `W10-T14` 验收（`P.09` K300）。
 - 不许碰的文件：`schema/`、`tools/`、`web/src/lib/i18n/generated/`、`web/src/lib/protocol/`、`web/src/state/`、`web/src/ops/`、`web/src/canvas/`、`web/src/panels/`、`web/src/pages/`、`web/src/components/`、`web/src/shell/`。
 - 函数签名：见 §4.1、§4.5。
 - 测试用例（`vitest` + `jsdom`；时区固定为 `Asia/Shanghai`，另跑一遍 `America/New_York`）：
@@ -346,3 +346,4 @@ demo 与本文一致、照搬的：`刚刚` / `N 分钟前` / `N 小时前` / `�
 | 2026-11-23 | §6.5 第 1 条改为自定义规则 `hx/no-cjk-literal`（与 `G.06.04` 一致） | 第 10 棒写 `W.12` 时发现；`P.09` K173 |
 | 2026-11-26 | 状态改为"已审"；实施卡按 `G.02.06-R24` 重写：删掉已由 `C.14` 生成的 `tools/gen/messages/` 与生成物，将 `W10-T16` 移到 `W.11`，修正 `W10-T1` 占位符名为 `dst_name`（与 `assign.zh.yaml` 一致） | M1 第 ⑧ 片 `m1-web-base` 复查（`P.09` K300） |
 | 2026-11-26 | 状态改为"冻结"：M1 第 ⑧ 片 `m1-web-base` squash 合并进代码仓库 `main`，提交 `946ea537a25e22e9d2c18962aa659abab71613ef`（`G.02.06-R21`） | 独立交叉评审与复核通过（`docs/relay/m1-web-base.review.md`）；Codex 合并推送 |
+| 2026-12-04 | 实施卡白名单增加 `web/vitest.config.ts`，`zh.test.ts` 归入 node 测试项目；超时阈值、断言、样例与测试编号不变 | 上报单 `2026-12-04_W.10_T14前端测试超时阻塞整仓验收.md`；项目负责人人工授权例外裁决 |

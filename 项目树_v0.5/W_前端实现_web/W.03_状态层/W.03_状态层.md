@@ -116,9 +116,11 @@ export type StreamSpec =
   | { kind: 'run'; id: Ulid; since?: number };
 export type StreamState = 'connecting' | 'open' | 'ended';   // ended：不会再重连（运行已结束、资源不存在、凭证失效、被同种新流顶替）
 export type StreamHandle = { close(): void; lastSeq(): number };
+export type StreamEventOf<S extends StreamSpec> =   // 按流的种类推出事件类型（2026-12-04 裁决，过 no-unnecessary-type-parameters）
+  S extends { kind: 'session' } ? SessionEvent : S extends { kind: 'graph' } ? GraphEvent : RunEvent;
 export type StreamClient = {               // W.04.02；同种流同时只有 1 条，再开一条时自动关掉旧的
-  open<E extends RunEvent | GraphEvent | SessionEvent>(spec: StreamSpec, h: {
-    onEvent(ev: E): void;
+  open<S extends StreamSpec>(spec: S, h: {
+    onEvent(ev: StreamEventOf<S>): void;
     onResync(): void;                      // 收到 resync（B.05.02 第 3 步）：W.04.02 已改为只收实时并重新连上，调用方拉快照
     onOpen?(info: { graphVersion?: number; reconnected: boolean }): void;   // 每次连上都调用；图协同流带响应头 X-Graph-Version（C.06.03-R1）
     onState?(s: StreamState): void;
@@ -327,3 +329,4 @@ export function createHubStore(o: { client: RestClient; catalog: CatalogStoreApi
 | 2026-11-23 | 预览浮层不再算画布实例（view 行、`CanvasStores.selectionKey` 注释、生命周期表）；运行状态路径写为 `live.subscribe` | `P.09` K103、K108（第 7 棒） |
 | 2026-11-23 | §4.5 目录 store 新增 `presets`、`skills` 和五个 action；§6.4 登记 `W.07` 用到的 localStorage 键 | 第 8 棒写 `W.07`；`P.09` K114 |
 | 2026-11-23 | §4.5 目录 store 加 `libSigs`、`ensureLibSig`、`settingOf`；新增 §4.6 `hubStore`（中心窗口与页面的数据）；`AppStores` 加 `hub`、新增 `useHubStore` | 第 9 棒写 `W.09`；`P.09` K142、K143、K145 |
+| 2026-12-04 | §4.3 `StreamClient.open` 改为 `open<S extends StreamSpec>`，新增 `StreamEventOf<S>` 按 `spec.kind` 推出事件类型；其余回调不变，由 `W.04.01` 改 `deps.ts` | 上报单 `2026-12-04_W.03_StreamClient泛型签名违反lint门禁.md` 方案 2；项目负责人人工授权例外裁决 |
