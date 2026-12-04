@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 已审 |
 | 素材 | 设18 §3.1、§5（`lastChange` 增量通知的思路）；demo `设计规范_v0.3/src/22_state.js`（`HX.walk`、图数据 Map）；demo v0.5 `32_sessions.js`（`stat()` 结构摘要）；`P.09` K236、K306 |
-| 最后修改 | 2026-11-27 |
+| 最后修改 | 2026-12-05 |
 
 ## 1. 职责
 保存一份正在打开的图文档：把嵌套的 `Graph` 规范化成按 ID 查找的 `GraphModel`，记录服务器确认的版本、校验结果、谁在编辑、分支、操作历史；提供纯函数选择器（结构树、面包屑、结构摘要、AI 角标）；给 `W.05` 提供唯一的写入接口，给画布引擎提供增量变化通知。
@@ -129,11 +129,11 @@ export function createGraphStore(o: {
 export function nodesIn(m: GraphModel, scope: Scope): readonly NodeRec[];
 export function edgesIn(m: GraphModel, scope: Scope): readonly EdgeRec[];
 export function notesIn(m: GraphModel, scope: Scope): readonly NoteRec[];
-export function crumbs(m: GraphModel, scope: Scope): readonly { scope: Scope; label: string }[];   // 根图 → … → 当前层（面包屑、父图位置卡）
+export function crumbs(m: GraphModel, scope: Scope): readonly { scope: Scope; label: string }[];   // 根图 → … → 当前层（面包屑、父图位置卡）；根层的 label 是空串，"根图"两个字由显示它的组件用 i18n 填（K287）
 export type BoundaryLink = { dir: 'in' | 'out'; outer: { nodeId: Ulid; label: string; port: string }; inner: string };   // inner：容器节点上的端口名
 export function boundaryLinks(m: GraphModel, scope: Scope): readonly BoundaryLink[];   // 当前层（容器节点 scope）和上一层的连接：连到 / 连出这个容器节点的连线；父图位置卡的"进 {上游}.{端口} → {入口}"、"出 {出口} → {下游}.{端口}"（U.13.06 §3，W.07.06）；根图为空
 export type TreeItem = { scope: Scope; nodeId: Ulid | null; label: string; type: string; depth: number; nodeCount: number; children: readonly TreeItem[] };
-export function structureTree(m: GraphModel): TreeItem;         // 根图 + 所有容器节点（U.13.06 §3 结构树）
+export function structureTree(m: GraphModel): TreeItem;         // 根图 + 所有容器节点（U.13.06 §3 结构树）；根项的 label 是空串，同 crumbs（K287）
 export function stats(m: GraphModel): { layers: number; subgraphs: number; nodes: number };   // U.09.04-R2；nodes 不含子图端口节点
 export function scopeExists(m: GraphModel, scope: Scope): boolean;
 export function isDeep(m: GraphModel, scope: Scope): boolean;   // 层号 > 4（U.13.06-R5）
@@ -221,7 +221,7 @@ const tree  = useGraphStore((s) => (s.model ? structureTree(s.model) : null));
   - `W0301-T1 往返`：`graph_loop.json`、`graph_minimal.json` 经 `fromDoc` → `toDoc` 与原文规范化 JSON 相等；节点 `params` 里加一个未知键 `x_extra` 也保留
   - `W0301-T2 索引一致`：每个节点的 `scope` 存在；`scopes` 的 `depth` 依次为 0、1、2；带 `ref` 无 `children` 的节点 `isContainer=false`
   - `W0301-T3 重复 ID`：文档里两个节点同 ID → 只保留第一个，`console.error` 一次
-  - `W0301-T4 选择器`：`crumbs(m, 资料采集的 ID)` = 根图 / 闭环迭代 / 资料采集；`structureTree` 层次正确；`stats` 不计子图端口节点；`isDeep` 在第 5 层为 true；`boundaryLinks` 覆盖容器入边与出边
+  - `W0301-T4 选择器`：`crumbs(m, 资料采集的 ID)` 的 `label` 依次是空串（根图）、闭环迭代、资料采集，`scope` 依次是根图、循环容器、资料采集所在层；`structureTree` 层次正确，根项 `label` 为空串；`stats` 不计子图端口节点；`isDeep` 在第 5 层为 true；`boundaryLinks` 覆盖容器入边与出边
   - `W0301-T5 缓存`：同一 `model` 调两次 `nodesIn` 返回同一数组；`commit` 一个新 `model` 后返回新数组
   - `W0301-T6 commit 通知`：订阅 `change` 的回调每次 `commit` 只调一次，`seq` 递增；只订阅 `diags` 的回调不被调用
   - `W0301-T7 confirm 单调`：`confirm(5)` 后 `confirm(3)` 不改 `serverVersion`
@@ -242,3 +242,4 @@ const tree  = useGraphStore((s) => (s.model ? structureTree(s.model) : null));
 | 2026-11-23 | §4.3 新增 `boundaryLinks`（父图位置卡的连接行） | `P.09` K109（第 7 棒写 `W.06.13` 时发现：连接行由 React 画，需要纯函数） |
 | 2026-11-23 | `GraphChange` 加 `opIds`；`GraphActions` 新增草稿分支的 rebase / 合并预览 / 合并 / 删除和 `promptPreview` | 第 8 棒写 `W.07.01`、`W.07.03`、`W.07.10`；`P.09` K113、K114、K116 |
 | 2026-11-27 | 状态改为"已审"；`Branch` 对齐 `BranchMeta`（K236），`MergePreview`/`PromptPreview` 在 M1 用最小记录占位；实施卡按 R24 重写，`W0301-T12` 移入 `W.11` | M1 第 ⑩b 片 `m1-web-state` 复查（`P.09` K306） |
+| 2026-12-05 | §4.3 写明 `crumbs`、`structureTree` 根层的 `label` 为空串，"根图"由显示组件用 i18n 填；`W0301-T4` 的断言同步改写。接口签名、状态（已审）不变 | `P.09` K287；沟通.md Q12 |
