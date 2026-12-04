@@ -56,8 +56,8 @@
 原 ⑥b 六文件归属和行为不变；本次白名单只开放测试，仍回归本叶原全部用例。`relay` 的用例编号检查扫描全仓测试，不因本次缩小白名单省掉 T3/T4；运行期接收项保持待验。
 
 ### 实施卡
-- 要建 / 要改的文件：`engine/exec/ctxassembly/assembly_test.go`
-- 不许碰的文件：所有产品实现、原有测试函数及断言、`engine/exec/exectest/`、根 `engine/exec/` 接口、`engine/exec/agent/`、`engine/exec/builtin/`、`engine/ctxasm/`、`schema/`、`gen/`、运行层及检查工具。只可追加新测试函数、局部 helper及所需 import，不修改原 fixture行为。
+- 要建 / 要改的文件：`engine/exec/ctxassembly/assembly_test.go`、`engine/exec/ctxassembly/packet_isolation_test.go`
+- 不许碰的文件：所有产品实现、原有测试函数及断言、`engine/exec/exectest/`、根 `engine/exec/` 接口、`engine/exec/agent/`、`engine/exec/builtin/`、`engine/ctxasm/`、`schema/`、`gen/`、运行层及检查工具。按 `G.05.03-R8`，T5 与其新增局部夹具放在同包的独立测试文件。已追加到原文件的 T5 连续块及新增 import 原样迁移到新文件；原文件恢复为领取前的内容，原 T1–T4 的断言、夹具与测试编号不变。
 - 函数签名：生产接口不变；测试按 `E.14.15` 的 Fixture/Bind，复用既有 PublishPacket 与 LoadPacket 签名；不加生产钩子。
 - 测试用例：
   - `E1403-T1 模板运行`：遍历闭环模板含子图的装配节点，覆盖六种配方，不冒充调度整图；验证输出类型、8 KiB 边界、按迭代区分的可信包交接、跨运行或篡改拒绝、发布失败无输出。原有断言保留，缺测由 T5 追加补强。
@@ -73,4 +73,5 @@
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
-| 2026-12-04 | 按R21重开已审：保留原产品行为、T1–T4及运行接收项，仅开放assembly_test追加T5可信包多迭代交接补测；缓存冲突继续单列阻塞 | `P.09` K283；独立基线核查F3 |
+| 2026-12-04 | 按R21重开已审：保留原产品行为、T1–T4及运行接收项，追加T5可信包多迭代交接补测；缓存冲突继续单列阻塞 | `P.09` K283；独立基线核查F3 |
+| 2026-12-04 | 修订白名单，拆分 T5 测试文件；用例、接口及运行接收项不变 | `G.05.03-R8`；原单文件方案使测试文件达到 889 行 |
