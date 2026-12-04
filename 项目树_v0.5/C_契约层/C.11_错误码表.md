@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | C 契约层 |
 | 下级 | 无 |
-| 状态 | 冻结 |
+| 状态 | 已审 |
 | 素材 | 引09 |
-| 最后修改 | 2026-11-22 |
+| 最后修改 | 2026-12-04 |
 
 > 全项目错误码的**唯一登记处**（`G.01-R8`）。新增错误码必须先登记在这里。错误码的写法规范见 `G.13`。
 
@@ -58,6 +58,7 @@
 | 413 | `too_large` | 请求体或导入文件太大 | `limit` |
 | 422 | `invalid_graph` | 图校验不通过 | `diags` |
 | 422 | `extension_invalid` | 扩展包或 NodeDef 不合法 | `errors` |
+| 422 | `run_unsupported` | 运行冻结预检拒绝：节点缺执行器，或参数在本里程碑不支持（图本身合法，能搭不能跑） | `node, reason: executor_missing\|param_unsupported, param?` |
 | 423 | `estopped` | 急停中，拒绝模型操作或启动运行 | `scope` |
 | 429 | `rate_limited` | 限流（附 `Retry-After` 头） | `retry_after_ms` |
 | 500 | `internal` | 内部错误 | — |
@@ -68,7 +69,7 @@
 ```json
 "ApiErrorCode": { "enum": ["bad_request", "unauthorized", "forbidden", "node_locked", "origin_rejected", "not_found",
   "graph_conflict", "idempotency_mismatch", "proposal_stale", "approval_closed", "run_state", "too_large",
-  "invalid_graph", "extension_invalid", "estopped", "rate_limited", "internal", "provider_error", "provider_unavailable"] }
+  "invalid_graph", "extension_invalid", "run_unsupported", "estopped", "rate_limited", "internal", "provider_error", "provider_unavailable"] }
 ```
 
 ## 4. 节点失败类别（`error.class`）
@@ -152,6 +153,7 @@ V12:
 
 ### 实施卡
 - 要建 / 要改的文件：`schema/errors.schema.json`、`schema/builtin/messages/errors.zh.yaml`、`schema/builtin/messages/diags.zh.yaml`、`schema/examples/manifest.yaml`、`schema/examples/errors/graph_conflict.json`、`schema/examples/errors/diag_v12_warn.json`、`schema/examples/invalid/error_unknown_code.json`、`schema/examples/invalid/diag_code_v99.json`、`tools/schemacheck/errors_test.go`
+- 本次 R21 修复范围（K280）：保留原文件与原用例，只在 `ApiErrorCode` 追加 `run_unsupported`，`errors.zh.yaml` 追加一行文案（提示 M2 起可运行），`errors.schema.json` 的 `x-version` 1.0 → 1.1，`C11-T1` 期望值同步追加；`gen/consts.go`、`web/src/lib/protocol/generated/` 只能由 `go run ./tools/gen` 重新生成，不得手改；不改 `internal/`（`statusOf` 由返回该码的接口叶子补）、不新增诊断码。生成输出出现白名单外差异时停下上报。
 - 不许碰的文件：`gen/`、`engine/`、`internal/`、`web/`、`cmd/`、`tools/relay/`、`tools/build/`
 - 测试用例：
   - `C11-T1 枚举`：`ApiErrorCode`、`FailureClass`、`DiagCode` 与 §3、§4、§5 的表一致（测试里照本文写一份期望值）
@@ -170,3 +172,4 @@ V12:
 |---|---|---|
 | 2026-11-23 | 错误响应、`Diag` 加 `additionalProperties: false`，`details` 标 `x-open`；新增 `ApiErrorCode`、`FailureClass`、`DiagCode`、`DiagLevel` 枚举的 JSON；新增 §6 文案文件（`diags.zh.yaml` 的格式，归本文）；实施卡改为机器可读写法 | `P.09` K201、K204、K206 |
 | 2026-11-23 | 状态改为"冻结"：第 2 片（契约片 `m0-contract`）squash 合并进代码仓库 `main`，提交 `34b28fbd47004406cbf3c643947c445bd223be65`（`G.02.06-R21`、`R23`） | 整片验证通过；整片评审 12 条，`C.01` 一条不符合（示例清单路径在 Windows 上可跳出目录）已修复并复核；按 `G.08-R3` 由验证者合并 |
+| 2026-12-04 | 按 R21 重开为已审：兼容新增 422 `run_unsupported`（冻结预检拒绝），`errors.schema.json` 次版本升至 1.1；原用例保留，生成物只经 `tools/gen` | `P.09` K280、K256 |

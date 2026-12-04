@@ -6,7 +6,7 @@
 | 类型 | 实施 |
 | 上级 | C.06 事件 |
 | 下级 | 无 |
-| 状态 | 冻结 |
+| 状态 | 已审 |
 | 素材 | 引14；P.09 K279（⑥c 前置契约修复） |
 | 最后修改 | 2026-12-04 |
 
@@ -57,8 +57,8 @@
 ## 5. 模型、工具、上下文
 | kind | 级别 | data |
 |---|---|---|
-| `llm.call` | P | `pool, provider, model, usage: {in, out, cached}, cost_micros, latency_ms, req_ref, resp_ref, strategy: native_schema\|tool_call\|text_repair` |
-| `llm.fallback` | P | `from_strategy, to_strategy, reason` |
+| `llm.call` | P | `pool, provider, model, usage: {in, out, cached}, cost_micros, latency_ms, req_ref, resp_ref, strategy: native_schema\|tool_call\|text_repair\|text` |
+| `llm.fallback` | P | `kind?: strategy\|target`；`strategy`（或缺省）：`from_strategy, to_strategy, reason`；`target`：`from: {provider, model}, to: {provider, model}, reason` |
 | `tool.intent` | P | `tool, risk, idem_key, req_ref` — **调用前**落库（INV-14） |
 | `tool.call` | P | `tool, risk, idem_key, queued_ms, latency_ms, req_ref, result_ref, taint, status: ok\|error\|denied\|deduplicated` |
 | `ctx.assembled` | P | `sections: [{name, tokens, source}], dropped: [], budget_tokens` |
@@ -72,6 +72,10 @@
 
 `req_ref`、`result_ref` 均保持必填。失败或拒绝的调用若没有结果引用，运行适配器先将脱敏错误内容写入工作区，再记录真实的 `result_ref`；错误内容至少可区分失败类别/错误码，不含密钥、请求正文或外部错误原文。不能用空串、构造的哈希、请求引用或成功结果冒充。写入工作区或事件失败必须可见并阻止结果发布，不声明该记录已成功。`E.11.01` 的取消后收尾规则保持；状态映射、引用确实可读、取消后账本与恰一次记录在 `E.16.01` / `E.16.06` 联测，此契约叶子仅验格式。
 
+
+### 5.2 模型调用策略与故障转移（K285）
+
+`llm.call.strategy` 的 `text` 表示无 Output、无工具、只接受纯文本终态的调用（如 `E.14.03` 内部摘要）；`text_repair` 仍只表示从文本找 JSON 再修复。`llm.fallback` 用 `kind` 区分输出策略降级（`strategy`，`E.10.06`）与换提供方（`target`，`E.10.09`）；缺少 `kind` 的旧数据按 `strategy` 读，新写入方必须写 `kind`；`target` 不得带 `from_strategy` / `to_strategy`，`strategy` 不得带 `from` / `to`。事件种类仍 39 个；按 `C.01` §5.2 将 `run-event.schema.json` 次版本从 1.1 升为 1.2。
 
 ## 6. 编排者
 | kind | 级别 | data |
@@ -123,11 +127,13 @@
 - 向量格式：数组，每项 `{name, event, valid, error_at?}`，`error_at` 是 `valid` 为 false 时期望的报错位置；文件名以 `_vectors.json` 结尾，不登记示例清单（`C.01-R22`）。`event` 是完整事件，按 `run-event.schema.json` 校验。
 - 不许碰的文件：`gen/`、`engine/`、`internal/`、`web/`、`cmd/`、`tools/relay/`、`tools/build/`
 - 本次 R21 修复范围：保留原文件与原用例，仅追加 cancelled 原因及 schema 次版本、追加正反测试向量和独立断言。不得手改生成物；执行 `go run ./tools/gen` 检查生成一致（本次条件枚举不改变 Go / TS 的 `DataNodeState.Cause` 任意 JSON 类型），如出现未在白名单内的输出差异，停下上报，不扩大范围。
+- 本次 R21 修复范围（K285）：保留原文件与 T1–T4 原用例，仅追加 strategy 枚举值、`llm.fallback` 的 `kind` 条件分支与正反向量；`gen/types.go`、`web/src/lib/protocol/generated/` 只能由 `go run ./tools/gen` 重新生成，不得手改；不改 `engine/` 的产生方（运行适配在 `E.16.01`），不新增事件名。生成输出出现白名单外差异时停下上报。
 - 测试用例：
   - `C0602-T1 事件名单`：`kind` 枚举恰好是 §2–§8 的 39 个，每个的级别（P / S / E）与表一致（名单和级别写在测试里）
   - `C0602-T2 事件向量`：每个 kind 至少一个合法事件；反例至少有：缺必填字段、`data` 多出字段、E 级 `seq` 不为 0、P 级 `seq` 为 0、`node.state` 的 `to` 不在 `NodeState`、`run.status` 的 `to` 不在 `RunStatus`、`*_ref` 不是 `ws://` 引用；合法的都通过，不合法的在 `error_at` 下报错
-  - `C0602-T3 失败收束原因`：旧六种 cancelled 原因仍合法，新增 upstream_failed 合法，未知值及在 queued/skipped 使用该值被拒绝；run.cancel_requested 仍仅接受四种原 reason，不能写 upstream_failed；schema 次版本恰为 1.1，39 个事件种类不变。
+  - `C0602-T3 失败收束原因`：旧六种 cancelled 原因仍合法，新增 upstream_failed 合法，未知值及在 queued/skipped 使用该值被拒绝；run.cancel_requested 仍仅接受四种原 reason，不能写 upstream_failed；schema 次版本恰为 1.2（K285 起；K279 时为 1.1），39 个事件种类不变。
   - `C0602-T4 工具记录完整性`：tool.call 四种线协议状态均接受真实格式的 req_ref/result_ref；内部 succeeded/failed、未知状态、缺任一引用、空或非法引用均被拒绝；原测试向量不得删除或放宽。
+  - `C0602-T5 策略与故障转移`（K285）：`llm.call` 四种 strategy 均合法、未知值拒绝；`llm.fallback` 旧形状（无 kind）、`kind=strategy`、`kind=target` 合法；未知 kind、target 混填 strategy 字段、strategy 混填 from/to、target 缺 provider/model 均在 `error_at` 下拒绝；schema 次版本恰为 1.2。`C0602-T3` 的次版本断言随本次改为 1.2，其余断言不变，不视为放宽。
 - 在其他叶子跑的测试用例（不算本叶子的完成条件）：运行层实际状态映射、错误结果脱敏写入、存储失败、取消后收尾和恰一次事件由 `E.16.01` / `E.16.06` 实施卡接收。本叶不实现工具调用或运行逻辑。
 - 允许使用的依赖：标准库、`github.com/santhosh-tekuri/jsonschema/v6`、`github.com/goccy/go-yaml`（`G.10` 已登记，`C.01` 加进 `go.mod`）
 - 禁止事项：`G.02.05-R1`、`R2`
@@ -142,3 +148,4 @@
 | 2026-11-23 | 状态改为"冻结"：第 4 片（`m0-contract-3`）squash 合并进代码仓库 `main`，提交 `08f30f9eb52fa2a1b3d494eab0381c4b72313848`（`G.02.06-R21`、`R23`） | 整片验证通过；整片评审 9 条，`C.10` 一条不符合（会话挂载点没有约束 `anchor` 为 `session`）已返工并复核；按 `G.08-R3` 由验证者合并 |
 | 2026-12-04 | 按 R21 重开为已审：兼容新增失败收束原因、次版本升至 1.1；保留工具事件状态/必填引用，明确运行适配并增加两组正反例 | `P.09` K279；用户确认继续 ⑥c，验收与冻结待正式执行 |
 | 2026-12-04 | 再冻结：独立验证者 squash 合并并核实远端 `f959c77bb10cdcc718f57e6db58fd81d39ed3ca7`；完整七项、补充门禁与8条独立评审通过 | `G.02.06-R21`；只覆盖本次契约修复，运行联测仍待实施 |
+| 2026-12-04 | 按 R21 重开为已审：`llm.call.strategy` 加 `text`，`llm.fallback` 加 `kind: strategy\|target`，次版本升至 1.2；新增 C0602-T5，T3 版本断言同步 | `P.09` K285 |
