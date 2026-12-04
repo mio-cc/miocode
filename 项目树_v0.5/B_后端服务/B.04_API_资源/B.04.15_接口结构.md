@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | B.04 API 资源 |
 | 下级 | 无 |
-| 状态 | 冻结 |
+| 状态 | 已审 |
 | 素材 | 新（`P.09` K260） |
-| 最后修改 | 2026-11-25 |
+| 最后修改 | 2026-12-05 |
 
 ## 1. 职责
 `B.04` 各接口请求体、响应体结构的唯一正文：写进 `schema/api.schema.json`，重新生成 `gen/` 和前端类型（`C.14`）。`B.04.01`–`B.04.14` 的接口表只写"请求 → 响应"用到的结构名，字段以本文为准（`B.04-R5`）。
@@ -60,6 +60,8 @@
 | `POST /sessions/{sid}/graphs` · `DELETE /sessions/{sid}/graphs/{gid}` | `SessionGraphAttach` · — | `Session` |
 
 M1 不做（`P.09` K260）：分支、合并、提议（M2 / M4）；版本列表、比较、导入导出、子图库（M2）；时间线、时间旅行、回放、分叉、热更新、费用、用量（M2 / M5）；急停（M3）；节点库条目 `/node-presets`（M2，要扩展包）；`/providers`、`/connections`、价格表（M4；M1 的模型只从配置文件 `models.providers` 读）；消息、上传、上下文估算、压缩（M4，M1 的对话框不能发送）；`prompt-preview`、`count-tokens`（第 ⑤ 片有 token 计数后再定）。
+
+M1 不做、但响应形状现在就定下来的（`P.09` K292）：`GET /graphs/{id}/branches` 返回 `BranchMeta[]`，直接是 JSON 数组，不分页、不包装（和本表里 `Model[]`、`RecipeItem[]` 的写法一致）。前端 `W.03.01` 的 `loadBranches` 在 M1 只是把方法对齐这个形状，M1 没有任何调用方；接口在 M2 开放时后端照此实现。
 
 ### 4.2 新增的结构（`api.schema.json` 的 `$defs`）
 写法：每个都是 `"type": "object"`、`"additionalProperties": false`（`C.01-R19`），只有 `RunStart.inputs` 标 `x-open`；时间用 `common.schema.json#/$defs/Timestamp`，ID 用 `Ulid`，`*_ref` 用 `WsRef`。"必填"列写 ✓ 的进 `required`。
@@ -199,3 +201,4 @@ M1 不做（`P.09` K260）：分支、合并、提议（M2 / M4）；版本列�
 |---|---|---|
 | 2026-11-25 | 新建，M1 第 ② 片 `m1-api-schema` 的唯一叶子：`B.04` 是总则不能领取，接口结构集中写在这里；M1 接口清单与 25 个新结构；状态"已审" | `P.09` K260 |
 | 2026-11-25 | 状态改为"冻结"：第 ② 片（`m1-api-schema`）squash 合并进代码仓库 `main`，提交 `ca987fe89a69e57ce2cfccd93c0afd70c66b50d1`（`G.02.06-R21`） | `relay slice` 通过；第一轮整仓测试 `C01-T3`、`C01-T7` 因 `SessionUpdate.pinned` 缺 `default`（`C.01-R12`）失败，补上后通过；整片评审 9 行全部符合；按 `G.08-R3` 由验证者合并 |
+| 2026-12-05 | §4.1 补一句：`GET /graphs/{id}/branches` 的响应形状是 `BranchMeta[]`（直接数组，不包装）。这是 M2 的接口，M1 不做，只是把形状定下来让前端先对齐；`schema/api.schema.json`、x-version、M1 的 25 个结构都没有改。按 `G.02.06-R21` 先改回"已审"，`relay stale` 的相关叶子按"代码不用改"接受后重新冻结 | `P.09` K292；第 ⑩b 片实施 `W.03.01` 时发现前端 `loadBranches` 假设了没有定义的形状 |
