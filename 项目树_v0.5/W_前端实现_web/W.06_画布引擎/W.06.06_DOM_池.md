@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 草稿 |
+| 状态 | 已审 |
 | 素材 | 设17 R5、§8 第 6 步（反复创建删除 200 节点堆不增长）、§9.1；demo `设计规范_v0.3/src/24_render.js`（`els` / `eels` 两张 Map、`resetDOM`）；`W.01-R16` |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-05 |
 
 ## 1. 职责
 管理画布上节点、便签、连线的 DOM 元素：按 ID 复用；换层时把上一层的元素摘下保留、把新一层已有的挂回；切换会话（换文档）时按文档保留；删除的元素清空后放进空闲表给新元素用；控制保留的总量，工作区释放时丢掉对应文档的元素。
@@ -110,8 +110,8 @@ free: { node: HTMLDivElement[]; note: HTMLDivElement[]; edge: SVGGElement[] };
 4. 在第 7 层之间来回切换：每份文档保留的层 ≤ 5，摘下保留的元素总数 ≤ 2000。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/core/render/pool.ts`、`pool.test.ts`；`web/tests/bench/canvas-pool.bench.ts`（`W.11` 收集）。
-- 不许碰的文件：`render/node.ts`、`render/note.ts`、`render/edge.ts`（它们只调用本文）、`web/src/state/`、`web/src/canvas/core/engine.ts`（换层、换文档的调用点在 `W.06.01`）。
+- 要建 / 要改的文件：`web/src/canvas/core/render/pool.ts`、`web/src/canvas/core/render/pool.test.ts`
+- 不许碰的文件：`web/src/canvas/core/render/node.ts`、`web/src/canvas/core/render/note.ts`、`web/src/canvas/core/render/edge.ts`（它们只调用本文）、`web/src/state/`、`web/src/canvas/core/engine.ts`（换层、换文档的调用点在 `W.06.01`）。
 - 函数签名：见 §4。
 - 测试用例（jsdom，假时钟）：
   - `W0606-T1 复用`：`node(a)` 两次返回同一元素；`has('node', a)` 为 true
@@ -123,7 +123,13 @@ free: { node: HTMLDivElement[]; note: HTMLDivElement[]; edge: SVGGElement[] };
   - `W0606-T7 换文档`：文档 A → B → A：A 的当前层元素对象与第一次相同
   - `W0606-T8 文档上限与 dropDoc`：打开 6 份文档 → 保留 5 份；`dropDoc(A)` 后 `stats().docs` 减 1，A 的元素不再被引用（用 `WeakRef` 检查在 Map 里找不到）
   - `W0606-T9 无监听`：测试里监视 `EventTarget.prototype.addEventListener`，池创建的外壳元素上的调用次数为 0
-  - `W0606-T10 基准`：200 节点 300 连线的层"摘下 + 挂回" ≤ 10ms；反复建删 200 节点 10 次后 `stats()` 稳定（bench）
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `W0606-T10 基准`：第 ⑪ 片 `W.11`（`web/tests/bench/canvas-pool.bench.ts`：200 节点 300 连线的层"摘下 + 挂回" ≤ 10ms；反复建删 200 节点 10 次后 `stats()` 稳定）
 - 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`。
 - 禁止事项：`G.02.05` 全部；另：不在外壳元素上挂事件监听；回收时不保留旧 ID 的任何数据；不保留超过上限的元素；不在本模块里渲染内容。
 - 完成标志：`G.14` 全部条件；§10 四条验收通过。
+
+## 变更记录
+| 日期 | 变更 | 原因 |
+|---|---|---|
+| 2026-12-05 | 第 ⑪a 片 `m1-canvas-core` 复查（K291），状态改为"已审"：实施卡按 R24 重写，文件路径带完整目录；`W0606-T10` 基准移入 `W.11`。接口、行为不变 | `P.09` K291 |

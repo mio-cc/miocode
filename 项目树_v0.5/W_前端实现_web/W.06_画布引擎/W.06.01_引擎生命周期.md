@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 草稿 |
+| 状态 | 已审 |
 | 素材 | 设18 §5（`Canvas` 外壳只渲染一次、非 React 订阅、StrictMode 可重入）；设17 §9.2；demo `设计规范_v0.3/src/24_render.js`（`sync`、`resetDOM`）；`W.01` §3.3；`P.09` K103、K104 |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-05 |
 
 ## 1. 职责
 画布引擎的"骨架"：`Canvas.tsx` 挂载与卸载、`CanvasEngine` 的构造 / 绑定文档 / 销毁、DOM 骨架、帧调度器、引擎事件与引擎命令、store 订阅的接线、换层的编排、帧任务的错误隔离；以及把引擎事件转给路由和面板的两个 React 文件。
@@ -101,6 +101,7 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 | 任何 → `null` | 退订文档级订阅；`pool.switchDoc(null)`（当前层元素摘下保留）；`is-empty` |
 | 任何 → 新文档 | ① 退订旧文档的订阅（`graph.change`、`view.scope`、`view.view`、`ui.selections`、model、run）；② `pool.switchDoc(graphId)`：同一文档之前绑定过就接回缓存的元素（`W.06.06`）；③ 订阅新文档（`W.06` §6.3）；④ `graph.status !== 'ready'` → 根元素 `is-loading`，等 `ready` 再走 ⑤；⑤ 当前层全量同步（`nodes.sync({full:true})`、`edges.sync({full:true})`），`runBridge.resync()`、`ghost.sync()`（K104）；⑥ 视图：`needsFit` → `cmd.fit({animate:false})` → `view.actions.markFitted`；否则 `viewport.apply(view)`；⑦ 不是第一次绑定时 `nest.docSwitched()`（切换会话的进入转场，`U.09.04-R5`）；⑧ `emit('ready', {scope})` |
 - 切换会话只换 `stores`（`W.03.05`），不重建引擎；目标是切到已在内存里的会话 ≤ 300ms（`U.17` §1），其中引擎部分 ≤ 120ms（200 节点、DOM 已缓存）。
+- **M1 的范围（`P.09` K290）**：上表里的"订阅 model"和 `ghost.sync()` 属于 M4（`W.03.06`、`W.06.14`）。M1 里 `stores.model` 恒为 null，组装引擎时不创建 ghost 模块，`scene.ghosts` 容器留空；这两步在 M1 是空操作，代码按"模块存在才调用"来写，模块接口不变。
 
 ### 6.4 换层
 按 `W.06` §6.4 四步执行，本文负责顺序与同步：第 2 步在同一帧的 `struct` 阶段完成，第 3 步在同一帧的 `view` 阶段之前算好视图；从 `scope` 变化到新层画出 ≤ 100ms（不含转场，`U.17` §1）。连续快速换层时，未播完的转场由 `W.06.13` 直接替换（`U.07.02-R2`）。
@@ -152,8 +153,9 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 6. 双击容器节点：地址栏 `scope` 变为该节点（经 `nav.enter` → `enterLayer`），画布进入那一层。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/Canvas.tsx`、`web/src/canvas/CanvasOverlays.tsx`、`web/src/canvas/adapters.ts`、`web/src/canvas/core/engine.ts`、`web/src/canvas/core/types.ts`（`W.06` §4.2–§4.4 的全部类型）、`web/src/canvas/core/frame.ts`、`web/src/canvas/core/emitter.ts`、`web/src/canvas/core/scene.ts`、`web/src/canvas/core/scene.css`（骨架层次、`--hx-z-canvas*` 层级）、对应的 `*.test.ts`、`web/src/canvas/Canvas.test.tsx`、`web/tests/e2e/canvas-lifecycle.spec.ts`。
-- 不许碰的文件：`web/src/canvas/core/` 下其他叶子的目录（`view/`、`render/`、`interact/`、`geom/`、`layout/`、`minimap/`、`nest/`、`ghost/`、`runBridge.ts`，本叶子只调用它们的工厂；还没实现的模块用 `W.06` §4.4 形状的空实现占位，放在 `engine.test.ts` 里，不进产品代码）、`web/src/state/`、`web/src/ops/`、`web/src/lib/`、`web/src/shell/`、`web/src/panels/`。
+- 要建 / 要改的文件：`web/src/canvas/Canvas.tsx`、`web/src/canvas/CanvasOverlays.tsx`、`web/src/canvas/adapters.ts`、`web/src/canvas/Canvas.test.tsx`、`web/src/canvas/core/engine.ts`、`web/src/canvas/core/engine.test.ts`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/frame.ts`、`web/src/canvas/core/frame.test.ts`、`web/src/canvas/core/emitter.ts`、`web/src/canvas/core/emitter.test.ts`、`web/src/canvas/core/scene.ts`、`web/src/canvas/core/scene.test.ts`、`web/src/canvas/core/scene.css`
+  - 说明：types.ts 放 `W.06` §4.2–§4.4 的全部类型；scene.css 是骨架层次和 --hx-z-canvas 层级。还没实现的模块，在 engine.test.ts 里用 `W.06` §4.4 形状的空实现占位，不进产品代码。
+- 不许碰的文件：`web/src/canvas/core/view/`、`web/src/canvas/core/render/`、`web/src/canvas/core/interact/`、`web/src/canvas/core/geom/`、`web/src/canvas/core/layout/`、`web/src/canvas/core/minimap/`、`web/src/canvas/core/nest/`、`web/src/canvas/core/ghost/`、`web/src/canvas/core/runBridge.ts`（这些是其他叶子的文件，本叶子只调用它们的工厂）、`web/src/state/`、`web/src/ops/`、`web/src/lib/`、`web/src/shell/`、`web/src/panels/`
 - 函数签名：见 §4 与 `W.06` §4.2–§4.4。
 - 测试用例（vitest + jsdom，假 `raf`、假 store）：
   - `W0601-T1 骨架`：构造后根元素下的层次、类名、`tabindex`、`role`、`aria-label` 与 `W.06` §5 一致
@@ -168,8 +170,9 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
   - `W0601-T10 错误隔离`：某阶段任务抛错 → 同帧其他任务照常执行、`console.error` 1 次、下一帧 `full` 同步；连续 3 帧抛错 → `is-broken`
   - `W0601-T11 事件转发`：引擎发 `nav.enter` → `enterLayer` 被调用一次；`node.action{approve}` → `resolveApproval` 收到 `live` 里的 `approvalId`
   - `W0601-T12 只读`：`kind='library'`、`ops=null`、`ui.net='reconnecting'` 三种情况 `ctx.readonly()` 为 true
-  - `W0601-T13 端到端`：§10 验收 4、5、6（Playwright，`anydoor --fake-llm`，示例图 `graph_loop.json`）
-- 允许使用的依赖：`react`、`react-dom`（只在 `Canvas.tsx`、`CanvasOverlays.tsx`）；`canvas/core/` 无运行时依赖；测试用 `vitest`、`jsdom`、`@playwright/test`。
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `W0601-T13 端到端`：第 ⑫ 片 `W.12`（`web/tests/e2e/canvas-lifecycle.spec.ts`，§10 验收 4、5、6，Playwright，`anydoor --fake-llm`，示例图 `graph_loop.json`）
+- 允许使用的依赖：`react`、`react-dom`（只在 `Canvas.tsx`、`CanvasOverlays.tsx`）；`canvas/core/` 无运行时依赖；测试用 `vitest`、`jsdom`。
 - 禁止事项：`G.02.05` 全部（特别是 R6、R24、R25）；另：`Canvas.tsx` 不用 `useGraphStore` / `useRunStore` 之类会随图变化重渲染的 hook；不把引擎实例或 DOM 放进 React state；`CanvasProvider` 的 Context 值只包含命令对象和订阅函数；不在构造函数里同步做 200 节点的渲染（交给第一帧）。
 - 完成标志：`G.14` 全部条件；§10 六条验收通过；`W.06-R1` 的 ESLint 规则在 `web/eslint.config.js` 里生效（由 `G.06.04` 维护，本叶子只验证）。
 
@@ -178,4 +181,5 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 |---|---|---|
 | 2026-11-23 | `bind` 第 ⑤ 步补 `runBridge.resync`、`ghost.sync`，新增第 ⑦ 步 `nest.docSwitched`；`adaptKeys` 补 `overlay`；预览浮层不再是第二个引擎，§4.1、§10 验收 3、`W0601-T12` 改用回放画布 / 子图库预览 | 第 7 棒写 `W.06.09`–`W.06.15`；`P.09` K103、K104 |
 | 2026-11-23 | §6.8 连接、角色卡下拉的数据来源定为 `hubStore`；"新建连接…"创建后回填 | 第 9 棒写 `W.09.02`、`W.09.04`；`P.09` K143、K144 |
+| 2026-12-05 | 第 ⑪a 片 `m1-canvas-core` 复查（K291），状态改为"已审"：实施卡按 R24 重写白名单行（逐个写出 engine、frame、emitter、scene 的测试文件；原来的"对应的 `*.test.ts`"relay 读不出来）；`W0601-T13` 端到端移入第 ⑫ 片 `W.12`；§6.3 写明 M1 不建 ghost 模块、不订阅 model（K290）。接口、行为不变。领取排在第 ⑩c 片 `W.05` 之后（`types.ts` 依赖 `@/ops/types`） | `P.09` K290、K291 |
 | 2026-11-23 | §6.5 加性能构建里的帧阶段标记 | 第 10 棒写 `W.11`；`P.09` K168 |
