@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 草稿 |
 | 素材 | 引09 |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-05 |
 
 ## 1. 职责
 启动、控制、查询运行；节点详情、时间线、时间旅行、回放与分叉。
@@ -56,17 +56,17 @@
 1. 每个接口一个成功用例、一个失败用例（`B.04-R3`）
 
 ### 实施卡
-- 要建 / 要改的文件：`internal/api/runs.go`、`internal/api/blobs.go`、`internal/api/runs_test.go`、`internal/api/errors.go`（Q7 答复：只许在 `statusOf` 追加 `run_unsupported → 422` 一条映射，不改其他映射和表外兜底 errors.go:121）
+- 要建 / 要改的文件：`internal/api/runs.go`、`internal/api/blobs.go`、`internal/api/runs_test.go`、`internal/api/errors.go`（Q7 答复：errors.go 只许在 statusOf 里追加一条 run_unsupported 到 422 的映射，不改其他映射和表外兜底）
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
-- 测试用例：
+- 测试用例（M1，`B.04.15` §4.1）：
   - `B0403-T1 启动与控制`：含冻结预检拒绝场景（Q7）——`POST /runs` 返回 422 `run_unsupported`，`details` 原样透传 `{node, reason, param?}`，`hx_runs` 无记录、无 `run.created`
-  - `B0403-T2 急停 423`（M2）
   - `B0403-T3 节点详情`
+  - `B0403-T7 blobs 权限`
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `B0403-T2 急停 423`（M3，全局急停联动开放时，`E.16.06` 验收 3）
   - `B0403-T4 时间旅行`（M2）
   - `B0403-T5 回放与分叉`（M2）
-  - `B0403-T6 热更新确认`（M2）
-  - `B0403-T7 blobs 权限`
-  - 标 M2 的用例原编号不变，⑦ 片 relay check ⑤ 只统计 M1 用例（Q9 答复，`G.02.06-R24` ③）
+  - `B0403-T6 热更新确认`（M2，`E.16.02`）
 - 允许使用的依赖：标准库 + `G.10` 已登记依赖
 - 禁止事项：`G.02.05` 全部
 - 完成标志：`G.14` 全部条件
@@ -76,4 +76,5 @@
 |---|---|---|
 | 2026-11-23 | §5 写明监控页用到的 `RunMeta`、`RunView`、`Bar` 字段 | 第 8 棒写 `W.07.05`；`P.09` K113、K117 |
 | 2026-11-23 | §4 新增 `GET /usage`；§5 补运行历史页用到的 `last_seq`、`graph_version_at`、`replay_of`、`fork_of`、`Bar.start_seq` / `end_seq` 与录制缺失的返回 | 第 9 棒写 `W.09.02`、`W.09.05`；`P.09` K146、K152 |
+| 2026-12-05 | 实施卡按 M1 接口清单整理：T2、T4、T5、T6 移入"在其他叶子跑的测试用例"（T2 是 M3，其余 M2），去掉"标 M2"的写法（`relay` 不识别该标记，仍会算进完成条件）。编号不变，状态仍为草稿 | `P.09` K288 |
 | 2026-12-04 | 白名单加 `internal/api/errors.go`（只追加 `run_unsupported → 422`）；T1 加冻结预检拒绝场景；T2、T4、T5、T6 标 M2 | 沟通.md Q7、Q9 答复；`P.09` K280 |
