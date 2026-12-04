@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.03 状态层 |
 | 下级 | 无 |
-| 状态 | 草稿 |
+| 状态 | 已审 |
 | 素材 | 设18 §1.3（`view` 单独成 store，只给渲染层用）；demo `设计规范_v0.3/src/22_state.js`（`S.view {x, y, k}`）；demo v0.5 `32_sessions.js`（切换会话保存 / 恢复 `view`）；`U.09.04` §2、`U.13.06` §4（`P.09` K75）；`U.17-R9`、`R10` |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-05 |
 
 ## 1. 职责
 保存一个画布实例的当前层和平移缩放：按层记住视图，进入、返回、切换会话、刷新后恢复；写进 localStorage；给 React 提供节流后的缩放百分比。
@@ -128,7 +128,8 @@ view.subscribe((s) => s.view, (nv) => engine.applyView(nv));      // 只有 stor
 5. 回放画布的平移缩放不影响主画布，也不写 localStorage。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/state/viewStore.ts`、`web/src/state/viewStore.test.ts`；`web/src/state/hooks.ts` 里只加 `useZoomPercent`（hooks 文件的其余部分归 `W.03.05`）。
+- 要建 / 要改的文件：`web/src/state/viewStore.ts`、`web/src/state/viewStore.test.ts`、`web/src/state/hooks.ts`
+  - 说明：`hooks.ts` 由 `W.03.05`（第 ⑩b 片）先建，本叶子排在它之后领取，只在该文件末尾追加 `useZoomPercent` 一个导出，不改、不重排其余内容（`G.02.06-R7`）。
 - 不许碰的文件：`web/src/canvas/`（引擎的 `fit`、`applyView` 在 `W.06.02`）、`web/src/lib/protocol/`、`web/src/state/` 的其他 store。
 - 函数签名：见 §4。
 - 测试用例（用内存 `Storage` 假实现和假时钟）：
@@ -150,3 +151,4 @@ view.subscribe((s) => s.view, (nv) => engine.applyView(nv));      // 只有 stor
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-11-23 | 预览浮层不建 view store，`persist:false` 的例子改为回放画布、子图库预览 | `P.09` K103（第 7 棒） |
+| 2026-12-05 | 状态改为"已审"：第 ⑪ 片画布引擎（`W.06`）的 `types.ts` 直接依赖本叶子的 `View` 类型，排在 ⑩c `W.05` 之后、第 ⑪ 片的第一个叶子领取。实施卡按 R24 重写白名单行：`hooks.ts` 逐个写出并写明只追加 `useZoomPercent`，其余归 `W.03.05`。接口、行为、用例不变 | `P.09` K306、K289 |
