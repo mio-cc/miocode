@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | C.06 事件 |
 | 下级 | 无 |
-| 状态 | 冻结 |
-| 素材 | 引14 |
-| 最后修改 | 2026-11-23 |
+| 状态 | 已审 |
+| 素材 | 引14；P.09 K279（⑥c 前置契约修复） |
+| 最后修改 | 2026-12-04 |
 
 ## 1. 职责
 运行流的全部事件。名字、级别、数据字段以本表为准；实现时生成常量（`gen.EvNodeState` 等）。
@@ -42,8 +42,10 @@
 | `done` | `outputs_ref, active_outs?`（分支、人工被激活的出口），`cost: {tokens, cost_micros}`，`partial?` |
 | `cached` | `outputs_ref, cache_key` |
 | `failed` | `error: {class, code, message, retryable}`（`class` 见 `C.11` §4） |
-| `cancelled` | `cause: user\|estop\|k_of_n_satisfied\|first_satisfied\|timeout\|budget` |
+| `cancelled` | `cause: user\|estop\|k_of_n_satisfied\|first_satisfied\|timeout\|budget\|upstream_failed` |
 | `skipped` | `cause: inactive_edge\|upstream_skipped` |
+
+`upstream_failed` 表示运行内出现未处理失败后，按 `C.07-R7` 收束其余未终结节点；不是用户取消、超时或新运行状态。仅增加此 cancelled 原因，`run.cancel_requested.reason` 仍保留 §2 的四项，不为失败收束伪造用户取消请求。已有六个原因不变，未知原因仍由 schema 拒绝。按 `C.01` §5.2 将 `run-event.schema.json` 次版本从 1.0 升为 1.1（K279）。
 
 ## 4. 控制流
 | kind | 级别 | data |
@@ -63,6 +65,13 @@
 | `prompt.rendered` | P | `segments: [{name, tokens, cache_break}], ref` |
 
 `tool.intent` 是 v0.5 新增：旧文档只说"调用前先落意图事件"，没有给事件名。
+
+### 5.1 工具调用记录的运行适配（K279）
+
+`E.11.01` 的内部 `CallRecord` 不是线协议，运行层 `E.16.01` 必须显式映射：`succeeded → ok`、`deduplicated → deduplicated`、`failed` 且错误类别为 `auth_denied → denied`、其余 `failed → error`；未知内部状态拒绝，不静默记成功。事件四个状态不改，不接受 `succeeded` / `failed`。
+
+`req_ref`、`result_ref` 均保持必填。失败或拒绝的调用若没有结果引用，运行适配器先将脱敏错误内容写入工作区，再记录真实的 `result_ref`；错误内容至少可区分失败类别/错误码，不含密钥、请求正文或外部错误原文。不能用空串、构造的哈希、请求引用或成功结果冒充。写入工作区或事件失败必须可见并阻止结果发布，不声明该记录已成功。`E.11.01` 的取消后收尾规则保持；状态映射、引用确实可读、取消后账本与恰一次记录在 `E.16.01` / `E.16.06` 联测，此契约叶子仅验格式。
+
 
 ## 6. 编排者
 | kind | 级别 | data |
@@ -113,12 +122,16 @@
 - 要建 / 要改的文件：`schema/run-event.schema.json`、`schema/examples/run_event_vectors.json`、`tools/schemacheck/run_event_test.go`
 - 向量格式：数组，每项 `{name, event, valid, error_at?}`，`error_at` 是 `valid` 为 false 时期望的报错位置；文件名以 `_vectors.json` 结尾，不登记示例清单（`C.01-R22`）。`event` 是完整事件，按 `run-event.schema.json` 校验。
 - 不许碰的文件：`gen/`、`engine/`、`internal/`、`web/`、`cmd/`、`tools/relay/`、`tools/build/`
+- 本次 R21 修复范围：保留原文件与原用例，仅追加 cancelled 原因及 schema 次版本、追加正反测试向量和独立断言。不得手改生成物；执行 `go run ./tools/gen` 检查生成一致（本次条件枚举不改变 Go / TS 的 `DataNodeState.Cause` 任意 JSON 类型），如出现未在白名单内的输出差异，停下上报，不扩大范围。
 - 测试用例：
   - `C0602-T1 事件名单`：`kind` 枚举恰好是 §2–§8 的 39 个，每个的级别（P / S / E）与表一致（名单和级别写在测试里）
   - `C0602-T2 事件向量`：每个 kind 至少一个合法事件；反例至少有：缺必填字段、`data` 多出字段、E 级 `seq` 不为 0、P 级 `seq` 为 0、`node.state` 的 `to` 不在 `NodeState`、`run.status` 的 `to` 不在 `RunStatus`、`*_ref` 不是 `ws://` 引用；合法的都通过，不合法的在 `error_at` 下报错
+  - `C0602-T3 失败收束原因`：旧六种 cancelled 原因仍合法，新增 upstream_failed 合法，未知值及在 queued/skipped 使用该值被拒绝；run.cancel_requested 仍仅接受四种原 reason，不能写 upstream_failed；schema 次版本恰为 1.1，39 个事件种类不变。
+  - `C0602-T4 工具记录完整性`：tool.call 四种线协议状态均接受真实格式的 req_ref/result_ref；内部 succeeded/failed、未知状态、缺任一引用、空或非法引用均被拒绝；原测试向量不得删除或放宽。
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：运行层实际状态映射、错误结果脱敏写入、存储失败、取消后收尾和恰一次事件由 `E.16.01` / `E.16.06` 实施卡接收。本叶不实现工具调用或运行逻辑。
 - 允许使用的依赖：标准库、`github.com/santhosh-tekuri/jsonschema/v6`、`github.com/goccy/go-yaml`（`G.10` 已登记，`C.01` 加进 `go.mod`）
 - 禁止事项：`G.02.05-R1`、`R2`
-- 完成标志：`relay check` ①–⑥ 通过；所在片整片验证通过（`G.02.06-R23`）
+- 完成标志：本次独立修复执行完整 `go run ./tools/relay check C.06.02`（①–⑦，不用 `--no-build`）及 `O.02` / `G.08` 合并前门禁；由非实施者独立验证并评审，无未处理问题后才由验证者合并；之前不标交付完成或冻结。
 
 ## 变更记录
 | 日期 | 变更 | 原因 |
@@ -127,3 +140,4 @@
 | 2026-11-23 | 第 4 片（`m0-contract-3`）开工前复查：`engine.illegal_transition` 是 P 级，移到 §2；`resync` 是控制帧，从 §8 去掉；写明 §8 都是 E 级；实施卡按 `G.02.06-R24` 重写；状态改为"已审" | `P.09` K227 |
 | 2026-11-23 | §10 验收 2 的示例位置改为向量文件，与实施卡一致 | `P.09` K231 |
 | 2026-11-23 | 状态改为"冻结"：第 4 片（`m0-contract-3`）squash 合并进代码仓库 `main`，提交 `08f30f9eb52fa2a1b3d494eab0381c4b72313848`（`G.02.06-R21`、`R23`） | 整片验证通过；整片评审 9 条，`C.10` 一条不符合（会话挂载点没有约束 `anchor` 为 `session`）已返工并复核；按 `G.08-R3` 由验证者合并 |
+| 2026-12-04 | 按 R21 重开为已审：兼容新增失败收束原因、次版本升至 1.1；保留工具事件状态/必填引用，明确运行适配并增加两组正反例 | `P.09` K279；用户确认继续 ⑥c，验收与冻结待正式执行 |
