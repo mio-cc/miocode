@@ -2522,6 +2522,16 @@
     "lvl": 2,
     "children": [
      {
+      "id": "B.06.00",
+      "name": "产品层入口",
+      "desc": "internal/app/app.go、内置资产的嵌入（M1）",
+      "type": "实",
+      "src": "K411",
+      "lvl": 3,
+      "children": [],
+      "path": "B_后端服务/B.06_app_产品层/B.06.00_产品层入口.md"
+     },
+     {
       "id": "B.06.01",
       "name": "会话管理",
       "desc": "",
