@@ -2114,6 +2114,16 @@
       "lvl": 3,
       "children": [],
       "path": "E_内核_engine/E.16_run_运行/E.16.06_取消与急停联动.md"
+     },
+     {
+      "id": "E.16.07",
+      "name": "运行层生产接线",
+      "desc": "模型、工具服务接到按运行的设施上；策略 client 记 llm.call（M1）",
+      "type": "实",
+      "src": "K407",
+      "lvl": 3,
+      "children": [],
+      "path": "E_内核_engine/E.16_run_运行/E.16.07_运行层生产接线.md"
      }
     ],
     "path": "E_内核_engine/E.16_run_运行/E.16_run_运行.md"
