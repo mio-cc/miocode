@@ -355,7 +355,6 @@ type QueueState = {
   - `W05-T25 portTypes 与 fits`：`portTypes(scope)` 与 `inferScope` 结果相同，同一 `model` 下两次调用返回同一个 Map；`fits` 对 `assign_vectors.json` 每条与 `assignable(...).ok` 一致
 - 在其他叶子跑的测试用例（不算本叶子的完成条件，`P.09` K306）：
   - `W05-T24 ESLint`：已在第 ⑩b 片跑（`W0301-T13`，`web/src/state/graphStore.test.ts`）
-  - `W05-T24 ESLint`：已在第 ⑩b 片跑（`W0301-T13`，`web/src/state/graphStore.test.ts`）
   - `W05-T23 端到端`：第 ⑫ 片 `W.12`（`web/tests/e2e/ops.spec.ts`，§10 验收 1、2、6，以及 `W05-T16` 在真实服务端的那一半：`anydoor --fake-llm` 下的哈希联调，Playwright）
 - 允许使用的依赖：`zustand`（`zustand/vanilla` 用于 `conflict` 小 store，`G.10` §3.3）；测试用 `vitest`、`jsdom`、`eslint`（`G.10` §3.4）。
 - 禁止事项：`G.02.05` 全部（特别是 R1–R3、R6、R14、R28）；另：不在前端计算逆操作、不保存撤销栈；不在 Op 里填 `actor` / `approver` / `reason` / `taint`；不对"等服务端"一栏的 Op 做乐观应用；不用 `tmp:N`；拖动中提交不得快于每 250ms 一次；不在 localStorage 存未提交的修改；不调用解除急停。
