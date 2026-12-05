@@ -53,7 +53,9 @@
 1. 每个接口一个成功用例、一个失败用例（`B.04-R3`）
 
 ### 实施卡
-- 要建 / 要改的文件：`internal/api/sessions.go`、`internal/api/sessions_test.go`
+- 要建 / 要改的文件：`internal/api/sessions.go`、`internal/api/sessions_test.go`、`internal/api/routes.go`、`internal/api/server.go`
+- 说明：`internal/api/routes.go` 只许追加本叶子的路由（`s.handle("METHOD /api/v1/…", s.handleXxx)` 一行一条）；`internal/api/server.go` 只许给 `Deps` 追加本叶子要用的依赖字段、在 `NewServer` 里补上它的缺省值和检查。已有的路由、字段和检查一个都不改（`P.09` K415）
+
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例（M1，`B.04.15` §4.1）：
   - `B0409-T1 会话增删改`：覆盖列表、新建、读取、PATCH、删除、挂图与取下图（`B.04-R3`）
@@ -73,3 +75,4 @@
 | 2026-11-23 | §4 新增清空、上传、可引用文件、上下文估算、压缩五个接口；发送消息带 `refs` | 第 8 棒写 `W.07.07`；`P.09` K113 |
 | 2026-12-05 | 实施卡按 M1 接口清单整理：T2、T3、T4 移入"在其他叶子跑的测试用例"（M4），去掉"标 M2"的写法；T1 写明覆盖的 6 个 M1 接口。编号不变，状态仍为草稿 | `P.09` K288 |
 | 2026-12-04 | 新增 `B0409-T5`（非法 `orchestrator_model` 返回 400 `bad_request`，检查函数在 `sessions.go`）；T2–T4 标 M2 | 沟通.md Q8、Q9 答复；`B0415-T2` |
+| 2026-12-05 | 实施卡白名单加 `internal/api/routes.go`、`internal/api/server.go`（只许追加本叶子的路由和依赖字段）。状态仍是草稿，随第 ⑦ 片开放改已审 | `P.09` K415 |

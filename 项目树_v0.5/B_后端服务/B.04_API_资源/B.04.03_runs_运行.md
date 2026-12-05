@@ -56,7 +56,8 @@
 1. 每个接口一个成功用例、一个失败用例（`B.04-R3`）
 
 ### 实施卡
-- 要建 / 要改的文件：`internal/api/runs.go`、`internal/api/blobs.go`、`internal/api/runs_test.go`、`internal/api/errors.go`（Q7 答复：errors.go 只许在 statusOf 里追加一条 run_unsupported 到 422 的映射，不改其他映射和表外兜底）
+- 要建 / 要改的文件：`internal/api/runs.go`、`internal/api/blobs.go`、`internal/api/runs_test.go`、`internal/api/errors.go`、`internal/api/routes.go`、`internal/api/server.go`
+- 说明：`internal/api/routes.go` 只许追加本叶子的路由（`s.handle("METHOD /api/v1/…", s.handleXxx)` 一行一条）；`internal/api/server.go` 只许给 `Deps` 追加本叶子要用的依赖字段、在 `NewServer` 里补上它的缺省值和检查。已有的一个都不改（`P.09` K415）。`internal/api/errors.go` 只许在 statusOf 里追加一条 run_unsupported 到 422 的映射，不改其他映射和表外兜底（Q7 答复）
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例（M1，`B.04.15` §4.1）：
   - `B0403-T1 启动与控制`：含冻结预检拒绝场景（Q7）——`POST /runs` 返回 422 `run_unsupported`，`details` 原样透传 `{node, reason, param?}`，`hx_runs` 无记录、无 `run.created`
@@ -78,3 +79,4 @@
 | 2026-11-23 | §4 新增 `GET /usage`；§5 补运行历史页用到的 `last_seq`、`graph_version_at`、`replay_of`、`fork_of`、`Bar.start_seq` / `end_seq` 与录制缺失的返回 | 第 9 棒写 `W.09.02`、`W.09.05`；`P.09` K146、K152 |
 | 2026-12-05 | 实施卡按 M1 接口清单整理：T2、T4、T5、T6 移入"在其他叶子跑的测试用例"（T2 是 M3，其余 M2），去掉"标 M2"的写法（`relay` 不识别该标记，仍会算进完成条件）。编号不变，状态仍为草稿 | `P.09` K288 |
 | 2026-12-04 | 白名单加 `internal/api/errors.go`（只追加 `run_unsupported → 422`）；T1 加冻结预检拒绝场景；T2、T4、T5、T6 标 M2 | 沟通.md Q7、Q9 答复；`P.09` K280 |
+| 2026-12-05 | 实施卡白名单加 `internal/api/routes.go`、`internal/api/server.go`（只许追加本叶子的路由和依赖字段）。状态仍是草稿，随第 ⑦ 片开放改已审 | `P.09` K415 |

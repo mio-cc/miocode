@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | B 后端服务 |
 | 下级 | 无 |
-| 状态 | 冻结 |
+| 状态 | 已审 |
 | 素材 | 引15 |
-| 最后修改 | 2026-11-24 |
+| 最后修改 | 2026-12-05 |
 
 ## 1. 职责
 `anydoor` 的入口：解析参数、组装平台层、存储、（M1 起）内核和产品层、HTTP 服务，提供开发模式（代理到 Vite）和生产模式（嵌入前端产物），启动后打开浏览器；收到关闭信号时按 `B.01` §4 关闭。
@@ -16,7 +16,7 @@
 ## 2. 不做什么
 - 不实现任何业务逻辑
 - 不包含发布打包（`O.03`）
-- M0 不组装内核和产品层（`engine.New`、`app.New` M1 才有，`P.09` K242）
+- M1 起组装内核和产品层（`engine.New`、`app.Open`），M0 只组装平台层（`P.09` K242）
 
 ## 3. 继承的上级约束
 `B.01` §3、§4、`G.11`、`G.15` §4、ADR-004、`S.02-R1`、`R9`、`R10`；平台层接口以冻结的 `B.07.01`–`B.07.05` 为准。
@@ -55,16 +55,19 @@ var viteURL = "http://127.0.0.1:5173"          // 开发模式代理的目标；
   5. **日志**：`log/slog` 文本格式，同时写标准错误和 `<DataDir>/logs/anydoor-YYYYMMDD.log`（`datadir.Logs()`，按启动当天的本地日期，追加写），级别取 `log.level`。脱敏规则等 `G.12` 复查时补。
   6. `sqlite.Open(ctx, d.DB(), …)`（`E.07.03`，迁移前自动备份）。
   7. `auth.Open(ctx, d, store.Settings(), auth.Options{})`。
-  8. `secret.Open(ctx, d, secret.Options{Dev: a.Dev, Logger: …})`；M0 只打开，不交给任何人（M1 交给内核）。
+  8. `secret.Open(ctx, d, secret.Options{Dev: a.Dev, Logger: …})`；M1 交给内核（`engine.Deps.Secrets`）。
   9. 监听（下一条）→ `api.NewServer(api.Deps{Auth, Port, Version, Dev, Static, Shutdown, Logger})` → `lock.WritePort(port)` → 开始服务 → 打印"已启动"那一行 → 打开浏览器。
-  - M1 起在第 8 步和第 9 步之间加 `engine.New`、`app.New`、`--fake-llm` 的模型注册（`E.10.08`），并在本节写明。
+  - **M1 在第 8 步和第 9 步之间加内核和产品层**（`P.09` K414）：
+    1. `engine.New(engine.Deps{Store: st, Blobs: fsblob.New(d.Blobs()), Clock: sched.RealClock, Secrets: 密钥库, Assets: 嵌入的 schema/ 目录, Models: 提供方配置和演示模式, Pools: 资源池配置, Instance: 进程实例 ID, Logger})`（`E.01.01`）；
+    2. `app.Open(ctx, app.Options{Store: st, Blobs: …, Clock: …, Secrets: …, Models: …, Pools: …, Instance: …, Logger: …})`（`B.06.00`），把内核交给接口层；
+    3. `--fake-llm`：`models.demo_mode` 为真时，`engine.ModelConfig.Demo` 为真——`engine.New` 在提供方列表最前面加一个名为 `fake` 的提供方并设为默认（`E.10.08`），启动日志写一行"演示模式"。
 - **监听**（`S.02-R1`）：先监听 `127.0.0.1:<端口>`：`server.port` 不为 0 时用它，失败退出码 2；为 0 时先试 7300，被占用则让系统分配。再尝试 `[::1]:<同一端口>`：失败（没有 IPv6）只写一行 debug 日志，不算启动失败。不监听 `0.0.0.0` 或其他地址。
 - **路由**：`/api/` 和引导（`/?t=`）由 `api.Server` 处理（`B.03.05`）；其他路径交给 `Deps.Static`：
   - 生产模式：静态文件服务 `webDist`；未命中的路径返回 `index.html`（前端路由）；`assets/` 下的文件（文件名含哈希）带 `Cache-Control: public, max-age=31536000, immutable`，`index.html` 带 `Cache-Control: no-cache`。嵌入目录里只有占位文件（没有先构建前端就编译了程序，`O.01` §6；判断方法：嵌入目录里没有 `index.html`。`web` 的桩页面 `STUB(W.02)` 是正常构建出来的空白前端，照常服务）时，`/` 返回一页静态说明"前端还没有构建：在仓库根运行 make build（或 task build）"，`/api/` 照常工作（`P.09` K187）。
   - 开发模式 `--dev`：反向代理到 `http://127.0.0.1:5173`（Vite），包括热更新的 WebSocket；启动日志醒目提示"开发模式，不要用于日常使用"（`S.02-R9`）。
 - **已有实例**（`B.01` §3 第 3 步，`P.09` K240）：`lock.Acquire` 返回 `Instance` 时 `lock.Probe`（1 秒超时）；不通就等 3 秒再探一次。存活：打开浏览器到 `http://127.0.0.1:<端口>/?t=<token>`（token 用 `auth.ReadToken`；`--no-browser` 时不打开），打印"已在运行"那一行，退出码 0；仍不通：打印"另一个 Anywhere Door 进程没有响应（PID <n>），请结束它后重试"，退出码 1。
 - **打开浏览器**：`server.open_browser` 为 true（没写 `--no-browser`）时 `openURL(带 token 的地址)`；失败只写一行警告，并把带 token 的地址打印到终端。
-- `--fake-llm`：M0 只由 `config` 记成 `models.demo_mode`，不做别的事，启动日志写一行"--fake-llm 在 M1 起生效"；M1 起注册 fake 提供方并设为默认（`E.10.08`），顶部条显示"演示模式"。
+  - `--fake-llm`：`models.demo_mode` 为真时注册 fake 提供方并设为默认（`E.10.08`，`engine.ModelConfig.Demo`），顶部条显示"演示模式"。
 - **关闭**（`B.01` §4 的 M0 部分）：`ctx` 取消（`main` 里是 SIGINT / SIGTERM；Windows 的 Ctrl+C、关闭控制台窗口由 Go 转成这两个信号）或 `Deps.Shutdown` 被调用时：`http.Server.Shutdown` → 关闭存储 → `lock.Release`（会删掉 `<DataDir>/port`）→ 关闭日志文件；总时限 15 秒，超时退出码 1。正常关闭打印"Anywhere Door 已退出"，退出码 0。
 - **Windows 控制台编码**：启动时把控制台输出代码页设为 UTF-8（`SetConsoleOutputCP(65001)`），退出时恢复原值；没有控制台时什么也不做（`P.09` K198）。沿用现有的 `console_windows.go`、`console_other.go`，只去掉文件开头的 `STUB(B.02)` 注释。`anydoorctl` 同样处理（`B.08`）。
 - `--version`：打印版本、提交、构建时间、支持的 schema 版本范围（`G.09-R1`）。"构建时间"取提交时间，保证同一提交的构建可复现（`O.01` §4.2、`S.12-R6`，`P.09` K186）。
@@ -88,7 +91,7 @@ var viteURL = "http://127.0.0.1:5173"          // 开发模式代理的目标；
 - 要建 / 要改的文件：`cmd/anydoor/main.go`、`cmd/anydoor/run.go`、`cmd/anydoor/listen.go`、`cmd/anydoor/logging.go`、`cmd/anydoor/embed.go`、`cmd/anydoor/static.go`、`cmd/anydoor/devproxy.go`、`cmd/anydoor/browser.go`、`cmd/anydoor/console_windows.go`、`cmd/anydoor/console_other.go`、`cmd/anydoor/run_test.go`、`cmd/anydoor/static_test.go`、`go.mod`、`go.sum`
 - 本叶子整体替换 `cmd/anydoor` 的 4 个桩（`main.go`、`embed.go`、`console_windows.go`、`console_other.go`）；`cmd/anydoor/dist/` 里的占位文件不动。
 - `go.mod` 加 `github.com/pkg/browser`（`G.10` 已登记）：验证者 `go get github.com/pkg/browser@latest` 后 `go mod tidy`；实施者不手改。写代码前请验证者用 `go doc github.com/pkg/browser` 贴出实际接口。
-- 不许碰的文件：`schema/`、`gen/`、`engine/`、`internal/`、`web/`、`cmd/anydoorctl/`
+- 不许碰的文件：`schema/`、`gen/`、`engine/`（只用导出接口，不改它的文件）、`internal/`（只用导出接口，不改它的文件）、`web/`、`cmd/anydoorctl/`
 - 测试里 `openURL` 换成记录调用的函数；`secret` 用加密文件后端（包内变量，不碰真实系统密钥库，`B.07.02`）；已有实例的重试等待缩短；数据目录用 `t.TempDir()`；要指定端口时先在测试里取一个空闲端口。
 - 测试用例：
   - `B02-T1 启动与关闭`：`run(ctx, ["--data-dir", 临时目录, "--no-browser"])` 在 goroutine 里运行；从 stdout 读出"已启动"那一行的地址（带 token）；`GET /api/v1/health` 200；`<DataDir>/port` 里是这个端口；用本机的非回环 IPv4 地址（有的话）连这个端口被拒绝；取消 `ctx` 后 15 秒内返回 0，`port` 文件已删除，`logs/` 下有当天的日志文件
@@ -99,7 +102,7 @@ var viteURL = "http://127.0.0.1:5173"          // 开发模式代理的目标；
   - `B02-T6 未构建前端`：只有占位文件的 `fstest.MapFS`：`/` 返回说明页（含"make build"）；`/api/v1/health` 正常
   - `B02-T7 启动失败`：`--port` 指定一个已被占用的端口 → 返回 2，错误输出是一句中文、没有堆栈；不认识的参数 → 返回 2；失败后数据目录里没有 `port` 文件、锁已释放（再启动一次能成功）
   - `B02-T8 shutdown 接口`：启动后用打印的 token 作 Bearer、`POST /api/v1/admin/shutdown` → 202，`run` 在 15 秒内返回 0
-- 允许使用的依赖：标准库、`github.com/pkg/browser`；内部包只 import 导出接口：`internal/platform/*`、`internal/api`、`engine/store/sqlite`
+- 允许使用的依赖：标准库、`github.com/pkg/browser`；内部包只 import 导出接口：`internal/platform/*`、`internal/api`、`internal/app`、`engine/store/sqlite`、`engine/blob/fsblob`、`engine/llm/protocol/*`、`engine/sched`
 - 禁止事项：`G.02.05` 全部
 - 完成标志：`relay check` ①–⑥ 通过；所在片整片验证通过（`G.02.06-R23`）
 
@@ -112,3 +115,4 @@ var viteURL = "http://127.0.0.1:5173"          // 开发模式代理的目标；
 | 2026-11-24 | 第 ⑧a 片（`m0-server`）开工前复查：M0 只组装平台层和存储（内核、产品层、`--fake-llm` 留到 M1）；日志先用 `log/slog`；监听 `::1`；标准输出两行的写法固定；关闭顺序；打开浏览器用 `pkg/browser`；实施卡按 `G.02.06-R24` 重写，加 `B02-T7`、`B02-T8`；状态改为"已审" | `P.09` K241、K242 |
 | 2026-11-24 | 写代码前补细节：占位文件的判断只看有没有 `index.html`；测试里 `secret` 不碰系统密钥库 | `P.09` K242 |
 | 2026-11-24 | 状态改为"冻结"：第 ⑧a 片（`m0-server`）squash 合并进代码仓库 `main`，提交 `8d3377c982ba5e870246e8213bb36bea20b11399`（`G.02.06-R21`） | `relay slice` 通过；评审 10 条（第 4、9 行已修正，第 2、7、10 行按 `P.09` K245 处理），全部已复核；按 `G.08-R3` 由验证者合并 |
+| 2026-12-05 | 按 R21 改回"已审"：§5 写明 M1 的组装步骤——第 8 步和第 9 步之间加 `engine.New`（`E.01.01`）、`app.Open`（`B.06.00`）、`--fake-llm` 注册 fake 提供方并设为默认；实施卡的依赖和"不许碰"更新。验证、评审、合并后重新冻结 | `P.09` K414 |
