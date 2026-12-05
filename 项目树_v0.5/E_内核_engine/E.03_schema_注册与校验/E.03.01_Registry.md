@@ -6,7 +6,7 @@
 | 类型 | 实施 |
 | 上级 | E.03 schema 注册与校验 |
 | 下级 | 无 |
-| 状态 | 已审 |
+| 状态 | 冻结 |
 | 素材 | 引01 |
 | 最后修改 | 2026-12-05 |
 
@@ -137,3 +137,4 @@ func Apply(raw []byte, chain []Step) (out []byte, from string, err error) // 按
 | 2026-12-05 | 按 R21 改回"已审"：`View` 加 `TypeSchemaJSON`（返回类型 JSON Schema 的原文，K410 ①，`E.16.07` 的 Agent 输出契约要用）；加 `E0301-T13`、`E0301-T14` 和 `schema/examples/builtin_nodedefs_vectors.json`（K410 ②，`W.05` 的类型推断验收要用）。修复分支 `fix/E.03.01-type-schema-json`，验证、评审、合并后重新冻结 | 沟通.md Q28、Q30；`P.09` K410 |
 | 2026-12-05 | 沟通.md Q34：实施卡补上 `schema/examples/builtin_nodedefs_vectors.json` 和 `schema/examples/manifest.yaml` 的白名单，manifest 里这一项的 schema 声明是 `nodedef.schema.json#/$defs/NodeDef`、`valid: true` | `P.09` K416 |
 | 2026-12-05 | 沟通.md Q35：生成物改名成 `schema/examples/builtin_nodedefs_vectors.json`（测试向量，`C.01-R22` 的第二种文件，不用登记 manifest）；`schema/examples/manifest.yaml` 不进白名单，manifest 里原来登记的那一项要删掉 | `P.09` K417 |
+| 2026-12-05 | 状态改为"冻结"：修复片（`m1-fix-schema-blob`）squash 合并进代码仓库 `main`，提交 `578e4b4`（`G.02.06-R21`） | `relay slice` 与合并前门禁全部通过；整片交叉评审无未处理意见；按 `G.08-R3` 由验证者合并 |
