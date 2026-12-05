@@ -54,6 +54,8 @@
 
 ### 实施卡
 - 要建 / 要改的文件：`internal/api/models.go`、`internal/api/models_test.go`
+- 说明：`internal/api/routes.go` 只许追加本叶子的路由（`s.handle("METHOD /api/v1/…", s.handleXxx)` 一行一条）；`internal/api/server.go` 只许给 `Deps` 追加本叶子要用的依赖字段、在 `NewServer` 里补上它的缺省值和检查。已有的路由、字段和检查一个都不改（`P.09` K406 ②）
+
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例（M1，`B.04.15` §4.1）：
   - `B0407-T2 密钥不回显、不落日志`：M1 只跑其中 `GET /models` 的部分，另断言 `GET /models` 产出的每个 `ref` 都符合 `<提供方>/<模型 id>`（按第一个 `/` 分开，两段非空），用 `sessions.go` 里的包内检查函数，不新建文件（Q8 答复）
@@ -76,3 +78,4 @@
 | 2026-11-24 | `POST /providers` 的请求体改为提供方配置（按协议，ADR-011） | `P.09` K250 |
 | 2026-12-05 | 实施卡按 M1 接口清单整理：白名单只留顶格一行里的 `models.go`、`models_test.go`（`relay` 只读顶格那一行）；T1、T3–T6 移入"在其他叶子跑的测试用例"，去掉"标 M2"的写法。T2 在 M1 只跑 `GET /models` 的部分，提供方增删改的断言随 T1 在 M2 跑。编号不变，状态仍为草稿 | `P.09` K288 |
 | 2026-12-04 | M1 白名单收窄为 `models.go`、`models_test.go`；T2 加 `ref` 写法断言（共用 `sessions.go` 检查函数）；T1、T3–T6 标 M2 | 沟通.md Q8、Q9 答复 |
+| 2026-12-05 | 实施卡白名单加 `internal/api/routes.go`、`internal/api/server.go`（只许追加本叶子的路由和依赖字段）。状态仍是草稿，随第 ⑦ 片开放改已审 | `P.09` K406 ② |

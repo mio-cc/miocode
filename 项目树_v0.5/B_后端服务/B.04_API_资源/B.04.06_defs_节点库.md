@@ -51,6 +51,8 @@
 
 ### 实施卡
 - 要建 / 要改的文件：`internal/api/defs.go`、`internal/api/defs_test.go`
+- 说明：`internal/api/routes.go` 只许追加本叶子的路由（`s.handle("METHOD /api/v1/…", s.handleXxx)` 一行一条）；`internal/api/server.go` 只许给 `Deps` 追加本叶子要用的依赖字段、在 `NewServer` 里补上它的缺省值和检查。已有的路由、字段和检查一个都不改（`P.09` K406 ②）
+
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例（M1，`B.04.15` §4.1）：
   - `B0406-T1 节点库与 ETag`
@@ -67,3 +69,4 @@
 |---|---|---|
 | 2026-11-23 | §4 新增 `GET /node-presets` | 第 8 棒写 `W.07.02`：`U.22-R10` 引用的接口没有登记；`P.09` K113 |
 | 2026-11-23 | `/library` 返回 `ports`、`versions`、`updated_at`；`/library/{name}/{version}` 支持 `?as=graph`；新增 `…/ports` | 第 9 棒写 `W.09.02`（子图库与只有 `ref` 的子图引用的端口签名）；`P.09` K145 |
+| 2026-12-05 | 实施卡白名单加 `internal/api/routes.go`、`internal/api/server.go`（只许追加本叶子的路由和依赖字段）。状态仍是草稿，随第 ⑦ 片开放改已审 | `P.09` K406 ② |
