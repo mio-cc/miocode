@@ -477,3 +477,4 @@
 | 2026-12-05 | §2 新增 K414、K415：`B.02` 按 R21 重开写 M1 组装步骤；`B.04.03`、`B.04.09`、`B.05.04` 的白名单加 `internal/api/routes.go`、`internal/api/server.go`，`B.04.15` 加三条流和 `PresenceReport` | 第 ⑦ 片开放前复查 |
 | 2026-12-05 | §2 新增 K416：`E.03.01` 的白名单加 `schema/examples/builtin_nodedefs.json`、`schema/examples/manifest.yaml`，manifest 里这一项的 schema 声明是 `nodedef.schema.json#/$defs/NodeDef`、`valid: true` | 第 修复片实施 `E.03.01` 时发现（沟通.md Q34） |
 | 2026-12-05 | §2 新增 K417：生成物改名成 `schema/examples/builtin_nodedefs_vectors.json`（测试向量，不用登记 manifest），`schema/examples/manifest.yaml` 不进白名单 | 第 修复片实施 `E.03.01` 时发现（沟通.md Q35） |
+| 2026-12-06 | §2 新增 K418：`E.16.07` 的 `E1607-T2` 按 `E.10.09` 默认重试语义验收，主提供方 `llm.call` 为 `llm.DefaultRetry.Max`（当前 3）条、备用成功 1 条，另有 `llm.fallback(kind: target)`；不改 `ModelOptions` 或 `engine/llm` | 第 ⑥e 片实施 `E.16.07` 时发现（沟通.md Q36） |

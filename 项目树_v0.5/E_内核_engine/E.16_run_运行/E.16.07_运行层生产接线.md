@@ -118,7 +118,7 @@ func (m *Manager) Executors() (*agent.Executor, *ctxassembly.Executor, error)
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）；本包的 `run.go`、`start.go`、`snapshot.go`、`control.go`、`cancel.go`、`adapter.go`、`runctx.go`、`projection.go`、`views.go` 和本包已有的测试文件
 - 测试用例（都在 `services_test.go` 里，用 `t.Run("E1607-Tn 名称", …)` 起名）：
   - `E1607-T1 真实执行器跑通直线图`：`builtin.NewM1` 收录 `Executors()` 返回的两个执行器，加上资源节点；用 `llm/fake` 的脚本 client 作为模型服务。断言：运行到 `done`；事件流里有 `ctx.assembled`、`prompt.rendered`、`llm.call`；`llm.call` 的 `req_ref`、`resp_ref` 能从本运行的工作区读出请求和响应；终态 `cost.tokens` 等于各次 `usage.in + usage.out` 之和
-  - `E1607-T2 模型故障转移的记录`：主提供方的 client 返回 `transient` 错误，`Fallbacks` 指向备用提供方。断言：两条 `llm.call`（主、备各一条）、一条 `llm.fallback` 且 `kind` 为 `target`；运行仍然 `done`
+  - `E1607-T2 模型故障转移的记录`：主提供方的 client 返回 `transient` 错误，`Fallbacks` 指向备用提供方。按 `E.10.09` 的默认重试设置，主提供方的 `llm.call` 数量为 `llm.DefaultRetry.Max`（当前为 3），备用提供方成功调用 1 条；另有一条 `llm.fallback` 且 `kind` 为 `target`；运行仍然 `done`
   - `E1607-T3 工具句柄与记录`：注册一个假工具，经 `RunCtx.Tool` 取句柄并调用。断言：`tool.intent` 在调用之前落库、`tool.call` 在之后；账本里有这次调用；未注册的工具返回 `ErrCapDenied`
   - `E1607-T4 未组装服务`：`ManagerConfig` 不给 `Models`、`Tools`。没有模型服务时本运行不认任何提供方，所以引用模型的资源节点先失败（`user_input`），下游的装配、Agent 以 `upstream_failed` 取消，Agent 走不到取模型那一步；事件流里没有 `llm.call`（K410 ③）。另在这个用例里直接断言：没有模型服务时 `RunCtx.LLM` 返回 `auth_denied` 且命中 `exec.ErrCapDenied`
   - `E1607-T5 内部摘要的子执行`：装配溢出触发内部摘要。断言：摘要的 `llm.call` 位置在子执行下，父执行下没有；每次调用恰一条
@@ -134,3 +134,4 @@ func (m *Manager) Executors() (*agent.Executor, *ctxassembly.Executor, error)
 | 2026-12-05 | 新建：运行层生产接线。⑥c 交付的 `engine/run` 里，按运行建的设施（事件记录、工作区、工具账本、可信包）都是包内不导出的，`Manager.Start` 也没有给 `runDeps` 注入模型和工具服务，真实运行拿不到模型；Agent 和装配执行器的钩子是进程级的，要有人把两头接起来 | ``P.09` K407` |
 | 2026-12-05 | 实施中发现文档和代码对不上（沟通.md Q27）：① `llm.call` 不能从执行 goroutine 直接写（`record` 只能由调度循环调用），改为经通道交回循环写，`loop.go` 加进白名单（只加接缝的四处），新增 `E1607-T7`；② `Models` 改成 `llm.Source`（调用外层要多密钥、故障转移的方法）。接口、事件形状、用例编号不变 | `P.09` K409 |
 | 2026-12-05 | 沟通.md Q28、Q29：`OutputSchema` 改用 `E.03.01` 新加的 `TypeSchemaJSON`（原始 JSON Schema）；`E1607-T4` 的断言改成实际会发生的情况，并补一条对 `RunCtx.LLM` 的直接断言。用例编号不变 | `P.09` K410 ①、③ |
+| 2026-12-06 | 沟通.md Q36：`E1607-T2` 按 `E.10.09` 默认重试语义验收：主提供方的 `llm.call` 数量为 `llm.DefaultRetry.Max`（当前为 3），备用提供方成功调用 1 条，另有一条 `llm.fallback(kind: target)`；不扩展 `ModelOptions` 的 `Retry` 字段，不改 `engine/llm` | `P.09` K418 |
