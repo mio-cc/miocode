@@ -6,7 +6,7 @@
 | 类型 | 实施 |
 | 上级 | E.16 run 运行 |
 | 下级 | 无 |
-| 状态 | 已审 |
+| 状态 | 冻结 |
 | 素材 | 引07 |
 | 最后修改 | 2026-12-05 |
 
@@ -56,7 +56,8 @@ runCtx（WithCancelCause）
 4. goleak 通过
 
 ### 实施卡
-- 要建 / 要改的文件：`engine/run/cancel.go`、`engine/run/cancel_test.go`（只调用 E.16.01 在 control.go 里提供的包内接缝；不改同目录的 loop.go、runctx.go、control.go，它们不在本叶的白名单里；接缝不足时上报，K280）
+- 要建 / 要改的文件：`engine/run/cancel.go`、`engine/run/cancel_test.go`、`engine/run/loop.go`、`engine/run/run.go`、`engine/run/manager.go`、`engine/run/run_test.go`、`go.mod`、`go.sum`
+  - `cancel.go` 只调用 `E.16.01` 在 `control.go` 里提供的包内接缝。后六个是 `E.16.01` 的文件，按设计方裁决算进本叶的修复范围，只允许下面的改动（`P.09` K297、K299、K400、K401）：`loop.go` 只许在汇合提前就绪、节点被派发之后调用软取消（带错误检查），在派发前跳过已经是终态的节点，并把 cause 的字面量换成常量；`run.go`、`manager.go` 只许把 cause 的字面量换成常量（`run.go` 兜底的 user 换成 causeUser）；`run_test.go` 只许把 E1406-T2"提前就绪"用例的上游 2 改为共享上游（断言不变），以及 K401 的 9 个额外测试；`go.mod`、`go.sum` 只许加测试依赖 goleak。`runctx.go`、`control.go` 不改；接缝不足时上报（K280）。
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例：
   - `E1606-T1 硬取消`：包含 `C.06.02` §5.1 / K279 的取消后真实工具账本与调用事件恰一次、失败引用可读、迟到输出不激活；和 `E1601-T9` 联测，不用假事件代替。
@@ -77,3 +78,4 @@ runCtx（WithCancelCause）
 | 2026-12-05 | 状态改为"已审"：接缝清单已按 Q4 答复写进 `E.16.01` 实施卡，领取顺序 `E.16.01` → `E.16.06` 不变 | 沟通.md Q4 答复；`P.09` K280 |
 | 2026-12-05 | 实施卡的"测试用例"补上接收项 `E1406-T2` 的软取消那一半（K294）；`E1606-T3` 是 M3 的全局急停联动，移入"在其他叶子跑的测试用例"，编号不变 | `P.09` K294 |
 | 2026-12-05 | 实施卡白名单行的括号说明去掉反引号：原来写的 loop.go、runctx.go、control.go 会被 `relay` 当成白名单里的文件（G.02.06-R24 ①），与 K280"本叶不改这三个文件"矛盾。白名单实际内容不变 | `P.09` K288 |
+| 2026-12-05 | 状态改为"冻结"：M1 第 ⑥c 片 `m1-exec-run` squash 合并进代码仓库 `main`，提交 `35897d6fdcd856ced387511bd354d27f559e98e6`（`G.02.06-R21`）；实施卡补登设计方授权的修复范围（K297、K299、K400、K401）：`loop.go`、`run.go`、`manager.go`、`run_test.go` 和测试依赖 `goleak`（`go.mod`、`go.sum`），各自只允许的改动写在下面的说明里 | 独立交叉评审通过（`docs/relay/m1-exec-run.review.md`）；设计方代表合并推送 |

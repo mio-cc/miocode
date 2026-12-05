@@ -6,7 +6,7 @@
 | 类型 | 实施 |
 | 上级 | E.16 run 运行 |
 | 下级 | 无 |
-| 状态 | 已审 |
+| 状态 | 冻结 |
 | 素材 | 引03 |
 | 最后修改 | 2026-12-05 |
 
@@ -103,7 +103,7 @@ type Snapshot struct {
 - 要建 / 要改的文件：`engine/run/manager.go`、`engine/run/run.go`、`engine/run/start.go`、`engine/run/loop.go`、`engine/run/snapshot.go`、`engine/run/projection.go`、`engine/run/views.go`、`engine/run/runctx.go`、`engine/run/control.go`、`engine/run/adapter.go`、`engine/run/run_test.go`、`engine/run/start_test.go`、`engine/run/projection_test.go`、`engine/run/views_test.go`、`engine/run/snapshot_test.go`（K280；Q3 答复）
   - `start.go`：启动事务，顺序照 §5 第 1 条。`projection.go`：K265 状态投影与 `Replay`，`E0901-T3` 在 `projection_test.go` 跑。`views.go`：视图快照，每 2 秒或 200 条事件一份。`snapshot.go` 含 `shape=dict` 参数预检（`param_unsupported`，`param: "shape"`）。
   - `adapter.go` 用单数（候选的 `adapters.go` 改名），负责 K279 工具记录映射与 K285 的 `llm.call` `text`、`llm.fallback` `kind` 写入。
-  - `control.go` 的包内接缝，全部不导出，共 5 项（Q4 答复）：① 带原因的根取消；② 暂停/继续闸门；③ 安全点等待（`rc.LLM / Tool / Emit / Checkpoint` 经它阻塞）；④ 按执行的子 context 取消（带 cause，供 `E.16.06` 软取消 `first_satisfied` / `k_of_n_satisfied` 使用）；⑤ 迟到结果丢弃（取消后到达的结果不激活下游，K274 收尾不变）。候选的 `CancelControl` 移到这里并改为不导出。`E.16.06` 的 `cancel.go` 只做硬取消、软取消的编排，不扩白名单。
+  - `control.go` 的包内接缝，全部不导出，共 5 项（Q4 答复）：① 带原因的根取消；② 暂停/继续闸门；③ 安全点等待（`rc.LLM / Tool / Emit / Checkpoint` 经它阻塞）；④ 按执行的子 context 取消（带 cause，供 `E.16.06` 软取消 `first_satisfied` / `k_of_n_satisfied` 使用）；⑤ 迟到结果丢弃（取消后到达的结果不激活下游，K274 收尾不变）。候选的 `CancelControl` 移到这里并改为不导出。`E.16.06` 的 `cancel.go` 做硬取消、软取消的编排；它对本叶文件的改动范围见 `E.16.06` 实施卡（`P.09` K297、K299、K400、K401）。
   - 卡内用例编号不变，可以按文件分散到上述测试文件，relay check ⑤ 按编号统计覆盖。候选代码只作参考，不整体搬过来。
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例：
@@ -134,3 +134,4 @@ type Snapshot struct {
 | 2026-12-05 | 实施卡的"测试用例"补上接收表里已有、但这里漏登记的四个编号：`E1401-T2`、`E1406-T2`（归本叶子的一半）、`E1408-T2`、`E0901-T3`；去掉 `E1601-T9` 里过时的"待本叶设计完整定稿后实施"。用例内容不变，代码已在第 ⑥c 片实现 | `P.09` K294；实施时发现（沟通.md Q14） |
 | 2026-12-05 | K286 定 queued 时机（Judge 返回 Ready 时写 queued，派发时写 running，粗过滤不通过停在 queued）；C.11、C.06.02 的 R21 修复已合并冻结（`635da88`、`51b0db9`），K280 ④ 的领取前提满足；状态改为"已审" | `P.09` K286；用户授权设计方代表自主推进 |
 | 2026-12-05 | §5 第 6 条写明用量汇总的做法：每条 `llm.call` 在同一事务里经 `Runs().AddUsage` 累计进 `hx_runs`，终态 `run.status` 带 `cost: {tokens, cost_micros}`；实施卡新增 `E1601-T10 用量汇总`。交叉评审发现实现漏做这一条（评审记录第 6 行），状态仍是已审，合并前补做 | `P.09` K402；`docs/relay/m1-exec-run.review.md` |
+| 2026-12-05 | 状态改为"冻结"：M1 第 ⑥c 片 `m1-exec-run` squash 合并进代码仓库 `main`，提交 `35897d6fdcd856ced387511bd354d27f559e98e6`（`G.02.06-R21`）；实施卡里关于 `E.16.06` 的那句改为指向它的实施卡（K297、K299、K400、K401 把 `loop.go`、`run.go`、`manager.go`、`run_test.go` 的部分改动算进 `E.16.06` 的修复范围） | 独立交叉评审通过（`docs/relay/m1-exec-run.review.md`）；设计方代表合并推送 |

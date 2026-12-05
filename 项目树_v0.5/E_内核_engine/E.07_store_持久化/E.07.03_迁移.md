@@ -8,10 +8,10 @@
 | 下级 | 无 |
 | 状态 | 冻结 |
 | 素材 | 引01§5 |
-| 最后修改 | 2026-11-24 |
+| 最后修改 | 2026-12-05 |
 
 ## 1. 职责
-规定数据库迁移的写法和执行方式，实现迁移执行器和备份；建本片的迁移文件 `0001_init.sql`（表的内容由 `E.07.02` §4.1 定）。
+规定数据库迁移的写法和执行方式，实现迁移执行器和备份；建本片的迁移文件 `0001_init.sql`（表的内容由 `E.07.02` §4.1 定）；以后的迁移文件由加表的叶子自己建（如 `E.07.06` 的 `0002_sessions.sql`）。
 
 ## 2. 不做什么
 - 不定义表结构（`E.07.02`）。
@@ -60,7 +60,7 @@ func Backup(ctx context.Context, db *sql.DB, path string, version, keep int) (st
 - 要建 / 要改的文件：`engine/store/sqlite/migrate.go`、`engine/store/sqlite/migrations/0001_init.sql`、`engine/store/sqlite/migrate_test.go`
 - 不许碰的文件：`schema/`、`gen/`、`engine/store/store.go`、`engine/store/storetest/`、`engine/store/memstore/`、`engine/store/sqlite/writer.go`
 - 测试用例：
-  - `E0703-T1 空库`：新文件 `Migrate` 后 `SchemaVersion` 为 1，`E.07.02` §4.1 的 15 张表都在；再执行一次 `from == to == 1`，不报错
+  - `E0703-T1 空库`：新文件 `Migrate` 后 `SchemaVersion` 等于迁移文件的最大序号（`0001`、`0002` 两个文件时是 2），`E.07.02` §4.1 的表都在；再执行一次 `from == to`，不报错
   - `E0703-T2 迁移链`：用 `fstest.MapFS` 写三个测试迁移（建表、加列、建新表复制改名），从版本 0、1、2 分别迁移到 3，结果相同；第 3 个迁移写错 SQL 时版本停在 2、表还是第 2 版的样子
   - `E0703-T3 版本过新拒绝`：版本表里写入 99 后 `Migrate` 返回 `ErrSchemaTooNew`；序号不连续的迁移目录返回错误
   - `E0703-T4 备份`：连续备份版本 1–5，目录里只剩 3、4、5 三份，备份文件能打开、表和数据都在
@@ -73,3 +73,4 @@ func Backup(ctx context.Context, db *sql.DB, path string, version, keep int) (st
 |---|---|---|
 | 2026-11-24 | 第 6 片（`m0-store`）开工前复查：不用 goose，执行器自写（保留 goose 的文件写法）；版本表改名 `hx_migrations`；`Backup` 独立出来由 `Open` 调用；本叶子建 `0001_init.sql`；实施卡按 `G.02.06-R24` 重写；状态改为"已审" | `P.09` K237 |
 | 2026-11-24 | 状态改为"冻结"：第 6 片（`m0-store`）squash 合并进代码仓库 `main`，提交 `89998584f1faadbb8d014b636230faea4bdd0c30`（`G.02.06-R21`） | `relay slice` 通过；评审 8 条全部符合；按 `G.08-R3` 由验证者合并 |
+| 2026-12-05 | `E0703-T1` 的版本号从"为 1"改成"等于迁移文件的最大序号"（`E.07.06` 加了 `0002_sessions.sql`）；§1 写明以后的迁移文件由加表的叶子建 | `P.09` K403 |

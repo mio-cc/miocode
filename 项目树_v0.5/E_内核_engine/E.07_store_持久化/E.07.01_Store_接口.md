@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 冻结 |
 | 素材 | 引01§2 |
-| 最后修改 | 2026-11-22 |
+| 最后修改 | 2026-12-05 |
 
 ## 1. 职责
 定义存储接口：所有持久化读写都通过它（`P.09` K34：合并 `引01` 与 `引04` 两版）；建 `schema/api.schema.json` 里存储和接口共用的 6 个结构（`P.09` K236）；写契约测试 `storetest`。
@@ -16,7 +16,7 @@
 ## 2. 不做什么
 - 不包含业务逻辑：版本冲突以外的判断在 `engine/op`，状态机在 `engine/run`（`SetStatus` 不检查转换是否合法）。
 - 不重放 Op：`Base` 只给出最近的全文和之后的 Op 记录，重放在 `engine/op`（`E.05`，`P.09` K237）。
-- 本片不做的 8 个仓库见 `E.07-R6`。
+- 本片不做的 8 个仓库见 `E.07-R6`；会话仓库已由 `E.07.06` 加上（`P.09` K403）。
 
 ## 3. 继承的上级约束
 `E.07-R1`–`R6`、`C.06.01-R1`（seq 同事务分配）、`C.06.03-R1`、`R2`、INV-08、INV-17、INV-23、`G.02.05-R2`。
@@ -32,6 +32,7 @@ type Store interface {
     Checkpoints() CheckpointRepo
     ToolCalls() ToolCallRepo
     Settings() SettingsRepo
+    Sessions() SessionRepo             // E.07.06：会话仓库，接口正文写在那边
     Tx(ctx context.Context, fn func(Store) error) error   // fn 返回错误即回滚；嵌套调用复用外层事务
     Close() error
 }
@@ -576,3 +577,4 @@ var (
 | 2026-11-23 | 测试用例写明在本叶子跑的 C 层用例 | 第 4 片复查；`P.09` K227 |
 | 2026-11-24 | 第 6 片（`m0-store`）开工前复查：本片只做 7 个仓库；方法清单写全；会发给前端的 6 个结构写进 `api.schema.json`、存储用 `gen` 类型；`Commit` 是图内容唯一的写法，`Base` 只取全文和之后的 Op（重放在 `engine/op`）；事件按流分方法，图协同流不进事件表；去掉 `obs.Usage`；实施卡按 `G.02.06-R24` 重写；状态改为"已审" | `P.09` K236、K237 |
 | 2026-11-24 | 状态改为"冻结"：第 6 片（`m0-store`）squash 合并进代码仓库 `main`，提交 `89998584f1faadbb8d014b636230faea4bdd0c30`（`G.02.06-R21`） | `relay slice` 通过；评审 8 条全部符合；按 `G.08-R3` 由验证者合并 |
+| 2026-12-05 | `Store` 加 `Sessions() SessionRepo`：接口、表、迁移由新叶子 `E.07.06` 定义并实现，本文只登记这一行 | `P.09` K403 |

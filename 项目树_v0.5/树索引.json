@@ -1404,6 +1404,16 @@
       "lvl": 3,
       "children": [],
       "path": "E_内核_engine/E.07_store_持久化/E.07.05_memstore.md"
+     },
+     {
+      "id": "E.07.06",
+      "name": "会话仓库",
+      "desc": "会话的存取：接口、表、迁移 0002、两种实现、契约测试（M1）",
+      "type": "实",
+      "src": "C.10, K403",
+      "lvl": 3,
+      "children": [],
+      "path": "E_内核_engine/E.07_store_持久化/E.07.06_会话仓库.md"
      }
     ],
     "path": "E_内核_engine/E.07_store_持久化/E.07_store_持久化.md"
