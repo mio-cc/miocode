@@ -344,7 +344,7 @@ type QueueState = {
   - `W05-T12 onStreamOpen`：`graphVersion=15`、本地 12 → 补齐 13–15；差 1500 → `reload()`
   - `W05-T13 coalesced`：远端 `op.coalesced{opId: 已知, to:{moves}}` → 节点到新位置、版本不变；`opId` 未知 → `reload()`
   - `W05-T14 手势节流`：假时钟 3 秒内 `update` 180 次 → `dispatch` ≤ 13 次、全部带同一 `coalesceKey` 和 `groupId`；`end` 立即提交最后一条；`cancel`（已提交过）→ 提交 `revert`；`cancel`（没提交过）→ 不发请求
-  - `W05-T15 预检`：P1–P11 每条一个正例一个反例；`assign_vectors.json` 全集结果与文件一致（`C0402-T1` 前端一侧）；资源 `ref` → Agent `context` 被拒、规则 C2（`C0402-T2`）；类型未加载时 `uncertain:true`；急停中用户的 `set_param` 预检通过（K82）
+  - `W05-T15 预检`：节点定义读 `schema/examples/builtin_nodedefs.json`（`E.03.01` 导出的内置节点定义，`P.09` K410 ②），前端不解析 YAML、不加依赖；P1–P11 每条一个正例一个反例；`assign_vectors.json` 全集结果与文件一致（`C0402-T1` 前端一侧）；资源 `ref` → Agent `context` 被拒、规则 C2（`C0402-T2`）；类型未加载时 `uncertain:true`；急停中用户的 `set_param` 预检通过（K82）
   - `W05-T16 本地应用一致`（单元测试侧）：读取 `schema/examples/op_vectors.json` 中每条乐观类合法示例并在示例图上执行 `applyOp`，验证 `toDoc` 规范化结构完整、结构共享且未修改原图
   - `W05-T17 哈希向量`：`schema/examples/hash_vectors.json` 每条 `canonicalJson` 与 `graphHash` 与期望值逐字节相同（落实 `E0203-T3` / `E0203-T4`）
   - `W05-T18 撤销`：有排队修改时 `undo` 先等它们提交；`applied=[]` → `nothing`；正常 → `done` 且 `touched` 含改动所在的层；409 → `failed`、提示原因；有冲突时 `undo` 直接 `failed`
@@ -367,3 +367,4 @@ type QueueState = {
 | 2026-11-23 | §6.7：远端 Op 写 graph store 时填 `change.opIds`、`groupId` | 第 8 棒写 `W.07.10`；`P.09` K114 |
 | 2026-11-27 | 状态改为"已审"；对齐 `OpsApplied`/`OpsProposed`（K260），实施卡按 R24 重写，加入 `zh.ts` 运行期文案与 `E0203-T4` 覆盖，`W05-T23` 移入第 ⑫ 片 `W.12` | M1 第 ⑩c 片 `m1-web-ops` 复查（`P.09` K306） |
 | 2026-12-05 | 实施卡复查（开放第 ⑩c 片前）："不许碰"一行的括号说明移到"说明"行，`generated/` 单独列出（`G.02.06-R24` ①）；写明 M1 对 `group`、`ungroup` 不做乐观应用；`W05-T23` 的说明不再把 `W05-T16` 写成单独一项（它在"测试用例"里算完成条件）。接口、用例编号、状态（已审）不变 | `P.09` K261、K306；设计方代表复查 |
+| 2026-12-05 | 实施卡写明：`W05-T15` 的内置节点定义读 `schema/examples/builtin_nodedefs.json`（由 `E.03.01` 生成并核对），`web/package.json` 不进白名单、不加 YAML 依赖。用例编号不变，状态仍是已审 | 沟通.md Q30；`P.09` K410 ② |
