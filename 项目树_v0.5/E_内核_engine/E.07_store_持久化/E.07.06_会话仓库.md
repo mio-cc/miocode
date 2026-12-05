@@ -55,7 +55,7 @@ type SessionQuery struct{ Q string; Limit int; Cursor string }
 
 ## 5. 行为
 - 表 `hx_sessions` 见 `E.07.02` §4.1；迁移文件 `migrations/0002_sessions.sql`（`E.07.03` §4 的写法：Up 段建表和索引，Down 段删表）。
-- SQLite：全文在 `doc`（`gen.Session`）；`pinned`、`updated_at`、`deleted_at`、`title` 是为了排序和筛选冗余出来的列，写入时和全文一起更新（`E.07.02` §4.1 的约定）。标题筛选用 `instr(lower(title), lower(?)) > 0`；游标编码 `(pinned, updated_at, id)`。
+- SQLite：全文在 `doc`（`gen.Session`）；`pinned`、`updated_at`、`deleted_at`、`title` 是为了排序和筛选冗余出来的列，写入时和全文一起更新（`E.07.02` §4.1 的约定）。标题筛选用 `instr(lower(title), lower(?)) > 0`；游标编码 `(pinned, updated_at, id)`。游标的编解码由 SQLite、memstore 两种实现各自私有（格式相同），不加进 `store.go` 的公共游标函数：公共的 `EncodeCursor` 放不下 `pinned`（`P.09` K405 ②）。
 - memstore：同样的排序、筛选和游标规则；返回的是拷贝，调用方改了不影响存储（和其他仓库一致）。
 - 读出时解码 `doc`，解码失败返回带会话 ID 的错误（同 `E.07.01` §7）。
 
@@ -71,8 +71,8 @@ type SessionQuery struct{ Q string; Limit int; Cursor string }
 2. 迁移：空库到 2；`0001` 的库升级到 2 后原有数据都在
 
 ### 实施卡
-- 要建 / 要改的文件：`engine/store/store.go`、`engine/store/sqlite/sessions.go`、`engine/store/sqlite/sessions_test.go`、`engine/store/sqlite/sqlite_test.go`、`engine/store/sqlite/migrate_test.go`、`engine/store/sqlite/migrations/0002_sessions.sql`、`engine/store/memstore/sessions.go`、`engine/store/storetest/storetest.go`、`engine/store/storetest/sessions.go`
-- 说明：`engine/store/store.go` 只许加 `Sessions()`、`SessionRepo`、`SessionQuery`；`engine/store/sqlite/sqlite_test.go` 只许给 `wantSchema` 加 `hx_sessions` 一项、给 `E0702-T2` 加会话四个冗余列的对照；`engine/store/sqlite/migrate_test.go` 只许把 `E0703-T1` 的版本号改成迁移文件的最大序号、表清单加上 `hx_sessions`；`engine/store/storetest/storetest.go` 只许登记会话的用例。不许改 `0001_init.sql`。
+- 要建 / 要改的文件：`engine/store/store.go`、`engine/store/sqlite/sessions.go`、`engine/store/sqlite/sessions_test.go`、`engine/store/sqlite/sqlite_test.go`、`engine/store/sqlite/migrate_test.go`、`engine/store/sqlite/migrations/0002_sessions.sql`、`engine/store/memstore/memstore.go`、`engine/store/memstore/sessions.go`、`engine/store/storetest/storetest.go`、`engine/store/storetest/sessions.go`
+- 说明：`engine/store/store.go` 只许加 `Sessions()`、`SessionRepo`、`SessionQuery`；`engine/store/memstore/memstore.go` 只许给 `data` 加 `sessions` 一项，`newData()` 和 `clone()` 各补这一项（`P.09` K405 ①）；`engine/store/sqlite/sqlite_test.go` 只许给 `wantSchema` 加 `hx_sessions` 一项、给 `E0702-T2` 加会话四个冗余列的对照；`engine/store/sqlite/migrate_test.go` 只许把 `E0703-T1` 的版本号改成迁移文件的最大序号、表清单加上 `hx_sessions`；`engine/store/storetest/storetest.go` 只许登记会话的用例。不许改 `0001_init.sql`。
 - 不许碰的文件：`schema/`、`gen/`、`engine/store/sqlite/migrations/0001_init.sql`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例：
   - `E0706-T1 增改查`：`Create` 后 `Get` 得到存进去的那一份（`graph_ids`、`active_graph_id`、`entry_graph_id`、`orchestrator_model`、`orchestrator_effort`、`last_location` 都保真，没填的可选字段读出来仍是空）；`Put` 改标题、置顶、挂的图后 `Get` 一致，`UpdatedAt` 是传入的时间，`ID`、`CreatedAt` 不变
@@ -90,3 +90,4 @@ type SessionQuery struct{ Q string; Limit int; Cursor string }
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-05 | 新建：会话仓库（`E.07-R6` 说的 8 个仓库之一）。第 ⑦ 片开放前复查发现 M1 有 6 个会话接口，但没有任何叶子负责会话仓库 | `P.09` K403 |
+| 2026-12-05 | 实施卡白名单加 `engine/store/memstore/memstore.go`（只许三处，见"说明"）；§5 写明游标的编解码由两种实现各自私有。接口、表、用例都不变 | `P.09` K405；沟通.md Q25（实施时发现） |
