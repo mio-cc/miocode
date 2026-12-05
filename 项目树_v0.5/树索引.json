@@ -1104,6 +1104,16 @@
     "path": "E_内核_engine/E.01_内核总则.md"
    },
    {
+    "id": "E.01.01",
+    "name": "内核组装",
+    "desc": "engine.New 的 M1 接口、组装顺序和测试",
+    "type": "实",
+    "src": "K408",
+    "lvl": 2,
+    "children": [],
+    "path": "E_内核_engine/E.01.01_内核组装.md"
+   },
+   {
     "id": "E.02",
     "name": "graph 图模型",
     "desc": "内存图模型",

@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 草稿 |
 | 素材 | 引01, 引03§4 |
-| 最后修改 | 2026-11-28 |
+| 最后修改 | 2026-12-05 |
 
 > 本文是内核核心接口的**唯一定义**（`P.09` K2）。`引01` §2、`引03` §4、`引_关键决定` 里的三个版本不再使用。
 
@@ -50,38 +50,30 @@
 
 ⑥a 不放开任何 import。⑥b 按 K276 在 `G.03.01` 走 R21：只给 `engine/exec/**` 加精确的 `engine/llm/structured`，不放开其他 llm 子包。
 
-## 2. 组装入口（⑦ 组装设计，不是 ⑥a 白名单）
+## 2. 组装入口
+`engine.New(Deps)` 的 M1 接口、组装顺序和测试由实施叶子 **`E.01.01 内核组装`** 定义（`P.09` K408）。本节只定边界：
+
 ```go
-// engine/engine.go
-type Deps struct {
-    Store    store.Store
-    Blobs    blob.Store
-    Clock    sched.Clock            // 生产用 sched.RealClock，测试用 sched.NewVirtualClock
-    Secrets  SecretResolver         // 由 internal/platform 实现
-    Models   llm.Registry
-    Tools    tools.Registry
-    Pricing  obs.PricingTable
-    Logger   *slog.Logger
-    Meter    obs.Meter              // 可以为 obs.NopMeter
-    Tracer   obs.Tracer             // 可以为 obs.NopTracer
-    Instance string                 // 进程实例 ID（租约用）
-}
-
-type SecretResolver interface {
-    Resolve(ctx context.Context, name string) (string, error)   // 只在发请求的那一刻调用（S.03-R3）
-}
-
-type Engine struct{ /* 私有 */ }
-
+// engine/engine.go（实施归 E.01.01）
+type Deps struct { /* M1：Store、Blobs、Clock、Secrets、Assets、Models、Tools、Pools、Instance、Logger */ }
 func New(d Deps) (*Engine, error)
+func (e *Engine) Store() store.Store
+func (e *Engine) Blobs() blob.Store
+func (e *Engine) Hub() *obs.Hub
+func (e *Engine) Events() *obs.Writer
 func (e *Engine) Registry() *schema.Registry
 func (e *Engine) Ops() *op.Pipeline
 func (e *Engine) Runs() *run.Manager
 func (e *Engine) Authz() authz.Checker
-func (e *Engine) Orchestrator() *orch.Orchestrator
-func (e *Engine) Recover(ctx context.Context) error   // 启动时恢复未完成的运行（E.16.04）
-func (e *Engine) Close(ctx context.Context) error     // 优雅关闭：停止派发 → 等待在飞节点到安全点 → 刷事件
+func (e *Engine) Executors() (*exec.Registry, error)
+func (e *Engine) Close(ctx context.Context) error
+
+type SecretResolver interface {
+    Resolve(ctx context.Context, name string) (string, error)   // 只在发请求的那一刻调用（S.03-R3）
+}
 ```
+- 价格表、用量统计、链路追踪、模型编排、崩溃恢复（原来的 `Pricing`、`Meter`、`Tracer`、`Orchestrator()`、`Recover()`）不在 M1 的接口里；等对应里程碑的叶子按 `E.01-R5` 增加，不放空实现。
+- 内置资产由调用方以 `fs.FS` 传入（`Assets`，根是仓库的 `schema/` 目录），`engine` 不 import 仓库的 `schema/` 目录（`E.03-R4`）。
 
 ## 3. 执行器和值（M1）
 以下是跨包签名的唯一定义；`E.14.15` 按此实现。它们是运行内存类型，不新增 `gen` 或线协议。`Kind()` 是注册键：内置原子节点用 NodeDef 的 `name`（如 `Agent`、`资源`；实际 YAML 不填 `entry`），编程式扩展用声明的 `impl.entry`。
@@ -170,7 +162,7 @@ type ToolOpts struct {
 - **E.01-R5** 接口变更是契约变更：按 `C.01` §5.2 的破坏性修改流程走，并同步本文。
 
 ### 实施归属（本规范不重复领文件）
-- `engine/engine.go`、`engine/doc.go` 与 `E01-T2`（缺必需依赖）归 ⑦ 总组装；本轮不实施 §2。
+- `engine/engine.go`、`engine/doc.go`、`engine/opstore.go` 与 `E01-T1`–`T5` 归实施叶子 `E.01.01 内核组装`（第 ⑦ 片，`P.09` K408）。
 - §3–4 的 `engine/exec` 根文件、能力门及 `exec/exectest` 归 `E.14.15`。`E01-T3`（无模型声明不能取 client）在该叶子实跑，与注册期 `E0301-T11` 分别验证；不是在 `schema` 放一个同名测试。
 - `tools/depcheck/rules.yaml` 与原 `E01-T1`（现 `G0301-T3`）仍归 `G.03.01`（K254）。
 
@@ -179,3 +171,4 @@ type ToolOpts struct {
 |---|---|---|
 | 2026-11-24 | §1 表补全 `exec`（`obs`、`blob`）、`sched`（`exec` 的接口）、`orch`（`gen`、`graph`）、`mcp`（`gen`），与 §3、§4 的接口一致；机器可读版 `rules.yaml` 和 `E01-T1` 移到 `G.03.01` | `P.09` K254 |
 | 2026-11-27 | §3–4 收敛为 M1 签名，明确能力门、扩展边界及测试归属 | K276 已登记；K277 本轮由主线登记 |
+| 2026-12-05 | §2 改成 M1 的组装入口：接口、组装顺序和测试由新建的实施叶子 `E.01.01 内核组装` 定义；去掉 M1 没有的价格表、用量、追踪、编排、恢复；内置资产改由调用方以 `fs.FS` 传入。下级加 `E.01.01` | `P.09` K408 |
