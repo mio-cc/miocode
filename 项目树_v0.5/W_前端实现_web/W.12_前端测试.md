@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 冻结 |
 | 素材 | 引12（只作参考）；`G.06.04` §1；`U.20`；设计规范 v0.3 `test_core.js`、`test_smoke.js`、`check_syntax.js` 与 `U.20` 补充第 1 条（只靠 Node 假 DOM 冒烟测试的教训）；`P.09` K172–K176、K300 |
-| 最后修改 | 2026-11-26 |
+| 最后修改 | 2026-12-05 |
 
 ## 1. 职责
 前端测试怎么落地：`web/tests/` 的目录与命令；Vitest 的配置（环境分配、两个时区、测试启动文件）；共用测试工具 `web/tests/kit/`（各叶子共用的假对象、组件渲染、共用测试向量的读取）；自定义 lint 规则的测试；端到端测试的运行方式（启动真实 `anydoor --fake-llm`、准备数据、网络隔离、浏览器矩阵）；视觉回归（截图矩阵、基础组件陈列页、截图基线和更新规则）；测试编号的写法与核对；CI 用到的命令和产物。
@@ -177,7 +177,7 @@ export const tag: { chromiumOnly(reason: string): string };   // 只在 Chromium
 替身只模拟接口，不模拟浏览器的计算结果；任何"替身返回什么"都由测试显式给出。
 
 ### 6.4 lint 规则与依赖方向的测试（K173）
-- 前端自定义规则放在 `tools/lint/eslint/`（`G.03` §2 `tools/` 的"lint 规则"），作为本地插件 `hx` 在 `web/eslint.config.js` 注册（`G.06.04` §1）：`hx/no-react-in-canvas-core`、`hx/no-bare-store`（`G.06.02` §2）、`hx/no-cjk-literal`（`W.10` §6.5）。每条规则一个文件、一个用 ESLint `RuleTester` 写的测试文件，正例、反例各至少 3 条。 分工：`hx/no-react-in-canvas-core` 只查 `canvas/core/**` 里 `use*` 调用和 JSX，import 限制由 `W.01` §4 的 `no-restricted-imports` 负责；`hx/no-bare-store` 由 `W.03.05` 启用（`P.09` K179）。
+- 前端自定义规则放在 `tools/lint/eslint/`（`G.03` §2 `tools/` 的"lint 规则"），作为本地插件 `hx` 在 `web/eslint.config.js` 注册（`G.06.04` §1）：`hx/no-react-in-canvas-core`、`hx/no-bare-store`（`G.06.02` §2）、`hx/no-cjk-literal`（`W.10` §6.5）。每条规则一个文件、一个用 ESLint `RuleTester` 写的测试文件，正例、反例各至少 3 条。 分工：`hx/no-react-in-canvas-core` 只查 `canvas/core/**` 里 `use*` 调用和 JSX，import 限制由 `W.01` §4 的 `no-restricted-imports` 负责；`hx/no-bare-store` 由 `W.03.05` 启用（`P.09` K179）。`web/tests/kit/lint.test.ts` 里 `hx/no-bare-store` 的那条断言先是占位（规则启用前期望没有报错），`W.03.05` 启用规则时把它翻转为正式断言：裸调用 `useGraphStore()` 恰好报出 `hx/no-bare-store`（`P.09` K296）。
 - 用内置规则配置出来的限制（`W.01` §4 的 `no-restricted-imports`、`W.06.03` 的 `no-restricted-properties`、`W.07` §10 验收 6、`W.05` `W05-T24`、`W.10` `W10-T14`、`kit/` 不能被产品代码 import）用"文件夹样例"测：`web/tests/lint/<规则或叶子>/{ok,bad}/…` 放最小的源文件（路径按真实目录摆放，例如 `bad/src/panels/x.tsx`），测试用 ESLint 的 Node API 对它们跑一遍正式配置，断言 `bad/` 每个文件恰好报出期望的规则、`ok/` 没有任何报错。
 - 这些样例目录不在 `pnpm -C web lint` 的检查范围内（`eslint.config.js` 忽略 `tests/lint/**`），只被测试读取。
 
@@ -268,7 +268,7 @@ export const tag: { chromiumOnly(reason: string): string };   // 只在 Chromium
   - `W12-T10 控制台从严`：§10 验收 2
   - `W12-T11 网络隔离`：单元测试里直接调 `fetch('https://example.com')` 失败（端到端网络隔离在第 ⑫ 片 `W12-T14` 跑）
   - `W12-T12 时区`：同一时区测试在 `Asia/Shanghai`、`America/New_York` 下各跑一遍并断言不同偏移（`run-tz.mjs`）
-  - `W12-T13 lint 规则`：`tools/lint/eslint/` 三条规则各自 `RuleTester` 正反例通过；`web/tests/lint/` 下 `kit-import`、`canvas-core`、`protocol-generated` 的 `bad/` 报出期望规则、`ok/` 无报错
+  - `W12-T13 lint 规则`：`tools/lint/eslint/` 三条规则各自 `RuleTester` 正反例通过；`web/tests/lint/` 下 `kit-import`、`canvas-core`、`protocol-generated` 的 `bad/` 报出期望规则、`ok/` 无报错。这一条要启动十几次 ESLint，不是计时断言：`web/tests/kit/lint.test.ts` 里给它写明单条超时 60 秒，断言不变（`P.09` K404 ①）
   - `W12-T17 test:ids`：样例测试名里的编号按叶子分组输出；同一编号出现在两个测试名开头 → 报错
   - `W12-T18 构建干净`：`pnpm -C web build` 产出的 `web/dist/` 里没有 `tests/kit` 的代码
 - 在其他叶子跑的测试用例（不算本叶子的完成条件）：
@@ -289,3 +289,4 @@ export const tag: { chromiumOnly(reason: string): string };   // 只在 Chromium
 | 2026-11-23 | 首版 | 第 10 棒；`P.09` K172–K176 |
 | 2026-11-26 | 状态改为"已审"；实施卡按 `G.02.06-R24` 重写，拆分 M1 第 ⑧ 片与第 ⑨/⑩/⑫ 片范围，明确替换 `web/package.json`、`tsconfig.json`、`scripts/stub.mjs` 桩 | M1 第 ⑧ 片 `m1-web-base` 复查（`P.09` K300） |
 | 2026-11-26 | 状态改为"冻结"：M1 第 ⑧ 片 `m1-web-base` squash 合并进代码仓库 `main`，提交 `946ea537a25e22e9d2c18962aa659abab71613ef`（`G.02.06-R21`） | 独立交叉评审与复核通过（`docs/relay/m1-web-base.review.md`）；Codex 合并推送 |
+| 2026-12-05 | §6.4 写明 `hx/no-bare-store` 的占位断言已由 `W.03.05` 翻转；`W12-T13` 写明单条超时 60 秒（不是计时断言，整套测试并行时默认的 5 秒不够）。实施卡和代码不变，状态仍是冻结 | `P.09` K296 ④、K404 ① |

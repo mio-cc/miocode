@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 已审 |
 | 素材 | 设18 §4（Op 与 dispatch，旧版 Op 名与本地撤销栈已作废，只作参考）；引08 §4.2（前端处理 409）、§7（拖动合并）；`C.05`；`E.05`；`P.09` K82、K87–K90、K256、K260、K306 |
-| 最后修改 | 2026-11-27 |
+| 最后修改 | 2026-12-05 |
 
 ## 1. 职责
 `web/src/ops/`：前端修改图的唯一入口 `dispatch`。对每次用户修改做提示性预检，乐观地应用到 graph store，按顺序提交 `POST /graphs/{id}/ops`，用服务端确认的 Op 校正本地图；失败时回滚、409 时本地合并或请用户选择；处理图协同流的 `op.applied` / `op.coalesced`、版本缺口和重拉；连续拖动每 250ms 提交一次；撤销、重做、撤回；上报"正在编辑"。
@@ -326,7 +326,8 @@ type QueueState = {
 ### 实施卡
 - 要建 / 要改的文件：`web/src/ops/types.ts`、`web/src/ops/hash.ts`、`web/src/ops/hash.test.ts`、`web/src/ops/typecheck.ts`、`web/src/ops/typecheck.test.ts`、`web/src/ops/apply.ts`、`web/src/ops/apply.test.ts`、`web/src/ops/validate.ts`、`web/src/ops/validate.test.ts`、`web/src/ops/merge.ts`、`web/src/ops/merge.test.ts`、`web/src/ops/gesture.ts`、`web/src/ops/gesture.test.ts`、`web/src/ops/history.ts`、`web/src/ops/history.test.ts`、`web/src/ops/presence.ts`、`web/src/ops/presence.test.ts`、`web/src/ops/queue.ts`、`web/src/ops/queue.test.ts`、`web/src/ops/registry.ts`、`web/src/ops/useOps.ts`、`web/src/ops/index.ts`、`web/src/lib/i18n/zh.ts`
 - 说明：属于第 ⑩c 片 `m1-web-ops` 的唯一叶子（`P.09` K306）。响应结构使用 `@/lib/protocol` 的 `OpsApplied`、`OpsProposed`、`GraphConflictDetails`、`OpRecord`（K260）；`web/src/lib/i18n/zh.ts` 仅补齐 `ops.*` 运行期提示文案（409 合并、冲突、202 提议、锁节点解锁、依赖撤回、撤销失败等）；`W05-T17` 同时满足 `E0203-T4`（`P.09` K256）；`W05-T16` 在本片单元测试覆盖 `schema/examples/op_vectors.json` 全乐观合法向量，真实后端联调哈希比对与 `W05-T23` Playwright 用例移入第 ⑫ 片 `W.12`。
-- 不许碰的文件：`web/src/state/`（只用导出的类型、`GraphWriter`、`fromDoc` / `toDoc`、选择器）、`web/src/lib/protocol/`（含 `generated/`）、`web/src/canvas/`、`web/src/panels/`、`schema/`（测试只读 `schema/examples/`）、`engine/`、`internal/`
+- 不许碰的文件：`web/src/state/`、`web/src/lib/protocol/`、`web/src/lib/protocol/generated/`、`web/src/canvas/`、`web/src/panels/`、`schema/`、`engine/`、`internal/`
+- 说明：`web/src/state/` 只用导出的类型、`GraphWriter`、`fromDoc` / `toDoc` 和选择器；测试只读 `schema/examples/`，不改。M1 服务端不收 `group`、`ungroup`（返回 400 并写明里程碑，`P.09` K261 ⑥、`E.05-R6`），前端对它们不做乐观应用，按 §5.2"等服务端"一栏处理：`schema/examples/op_vectors.json` 里这两种 kind 的合法向量不算 `W05-T16` 的乐观类示例；`W05-T19` 里 `group` 的 `op.applied` 用合成的回声事件。
 - 函数签名：见 §4。
 - 测试用例（假 `RestClient`、假时钟、内存 graph store）：
   - `W05-T1 乐观与回声`：`dispatch(set_param)` → graph store 立即变化、`sync.pending=1`；200 后 `sync` 仍为 `saving`；收到同 id 的 `op.applied` → 条目移出、`pending=0`、`idle`、结果 `applied`
@@ -354,7 +355,7 @@ type QueueState = {
   - `W05-T24 ESLint`：ESLint API 校验 `src/panels/bad.ts` import `GraphWriter` → 报错
   - `W05-T25 portTypes 与 fits`：`portTypes(scope)` 与 `inferScope` 结果相同，同一 `model` 下两次调用返回同一个 Map；`fits` 对 `assign_vectors.json` 每条与 `assignable(...).ok` 一致
 - 在其他叶子跑的测试用例（不算本叶子的完成条件，`P.09` K306）：
-  - `W05-T23 端到端`：第 ⑫ 片 `W.12`（`web/tests/e2e/ops.spec.ts`，§10 验收 1、2、6 及 `W05-T16` 真实服务端 `anydoor --fake-llm` 哈希联调，Playwright）
+  - `W05-T23 端到端`：第 ⑫ 片 `W.12`（`web/tests/e2e/ops.spec.ts`，§10 验收 1、2、6，以及 `W05-T16` 在真实服务端的那一半：`anydoor --fake-llm` 下的哈希联调，Playwright）
 - 允许使用的依赖：`zustand`（`zustand/vanilla` 用于 `conflict` 小 store，`G.10` §3.3）；测试用 `vitest`、`jsdom`、`eslint`（`G.10` §3.4）。
 - 禁止事项：`G.02.05` 全部（特别是 R1–R3、R6、R14、R28）；另：不在前端计算逆操作、不保存撤销栈；不在 Op 里填 `actor` / `approver` / `reason` / `taint`；不对"等服务端"一栏的 Op 做乐观应用；不用 `tmp:N`；拖动中提交不得快于每 250ms 一次；不在 localStorage 存未提交的修改；不调用解除急停。
 - 完成标志：`G.14` 全部条件；§10 单元测试对应验收全部通过，`relay slice m1-web-ops` ①–⑦ 全部通过。
@@ -365,3 +366,4 @@ type QueueState = {
 | 2026-11-23 | §4.1 `OpsApi` 新增 `portTypes`、`fits`；测试 `W05-T25` | `P.09` K99（画布要显示推断后的端口类型、给不在图里的节点挑端口） |
 | 2026-11-23 | §6.7：远端 Op 写 graph store 时填 `change.opIds`、`groupId` | 第 8 棒写 `W.07.10`；`P.09` K114 |
 | 2026-11-27 | 状态改为"已审"；对齐 `OpsApplied`/`OpsProposed`（K260），实施卡按 R24 重写，加入 `zh.ts` 运行期文案与 `E0203-T4` 覆盖，`W05-T23` 移入第 ⑫ 片 `W.12` | M1 第 ⑩c 片 `m1-web-ops` 复查（`P.09` K306） |
+| 2026-12-05 | 实施卡复查（开放第 ⑩c 片前）："不许碰"一行的括号说明移到"说明"行，`generated/` 单独列出（`G.02.06-R24` ①）；写明 M1 对 `group`、`ungroup` 不做乐观应用；`W05-T23` 的说明不再把 `W05-T16` 写成单独一项（它在"测试用例"里算完成条件）。接口、用例编号、状态（已审）不变 | `P.09` K261、K306；设计方代表复查 |

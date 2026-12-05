@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.03 状态层 |
 | 下级 | 无 |
-| 状态 | 已审 |
+| 状态 | 冻结 |
 | 素材 | 设18 §3.2（`run` 一节）；demo `设计规范_v0.3/src/28_run.js`（运行模拟、节点状态与进度）；demo v0.5 `39_monitor.js`（运行列表、步骤按层分组）；`C.06.02` §9（前端去向）；`P.09` K260、K306 |
-| 最后修改 | 2026-11-27 |
+| 最后修改 | 2026-12-05 |
 
 ## 1. 职责
 一个会话工作区的运行数据：本会话的运行列表、**当前运行**（画布正在显示状态的那一次）的状态、费用、预算、升级、日志，以及节点执行的实时投影；启动、暂停、继续、取消、分叉、回放这些动作；当前运行的运行流的开关。
@@ -225,7 +225,8 @@ export function createRunStore(o: {
 ### 实施卡
 - 要建 / 要改的文件：`web/src/state/runLive.ts`、`web/src/state/runLive.test.ts`、`web/src/state/runStore.ts`、`web/src/state/runStore.test.ts`、`web/src/state/__fixtures__/run_loop3.events.json`
 - 说明：属于第 ⑩b 片 `m1-web-state`（`W.03.01` → `W.03.04` → `W.03.05`，`P.09` K306）。`run_loop3.events.json` 按 `schema/examples/run_event_vectors.json` 的真实信封格式编写；`EscalationItem`/`BriefItem` 为本 store 内部视图结构（聚合 `escalation.*`/`brief.updated` 事件）；M2/M5 契约未落地的 `timeline`（`Bar`）与 `nodeReplay`（`NodeReplay`）在 M1 使用最小记录占位，待对应里程碑收紧；`RunView` 按 `B.04.15` 读取（`pendingPatches` 可选缺省为空数组）。
-- 不许碰的文件：`web/src/canvas/`（`RunBridge` 在 `W.06.15`）、`web/src/lib/protocol/`、`web/src/state/sessionStore.ts`、`web/src/state/graphStore.ts`、`schema/`
+- 不许碰的文件：`web/src/canvas/`、`web/src/lib/protocol/`、`web/src/state/sessionStore.ts`、`web/src/state/graphStore.ts`、`schema/`
+- 说明：`RunBridge` 在 `W.06.15` 实现，本叶子只定义接口。两处实现假定的裁决见 `P.09` K295（预算提示只看根图；快照模式的 `/view` 在 M1 没有数据时投影为空）。
 - 函数签名：见 §4。
 - 测试用例（假 `RestClient`、假 `StreamClient`、假时钟）：
   - `W0304-T1 最新执行`：同一节点第 1、2 轮的 `node.state` → `stateOf` 返回第 2 轮；`execsOf` 两条；`footOf` 的 `round.cur=2`
@@ -254,3 +255,4 @@ export function createRunStore(o: {
 | 2026-11-23 | `LiveRun.all`、`CurrentRun.pendingPatches`、`timeline`、`blob` | 第 8 棒写 `W.07.03`、`W.07.05`；`P.09` K114、K117 |
 | 2026-11-23 | `RunActions` 加 `nodeReplay`、`seek`（快照模式按 seq 跳转） | 第 9 棒写 `W.09.05`；`P.09` K146 |
 | 2026-11-27 | 状态改为"已审"；对齐 `B.04.15` M1 `RunView` 与事件向量格式，实施卡按 R24 重写，`W0304-T14` 移入 `W.11` | M1 第 ⑩b 片 `m1-web-state` 复查（`P.09` K306） |
+| 2026-12-05 | 状态改为"冻结"：M1 第 ⑩b 片 `m1-web-state` squash 合并进代码仓库 `main`，提交 `1d433f6d3de2858f9a435a6130a82ab328a4d4cb`（`G.02.06-R21`）；实施卡"不许碰"一行的括号说明移到"说明"行，并指向 K295 的裁决（`G.02.06-R24` ①） | 独立交叉评审通过（`docs/relay/m1-web-state.review.md`）；设计方代表合并推送 |

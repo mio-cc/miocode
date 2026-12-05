@@ -6,7 +6,7 @@
 | 类型 | 实施 |
 | 上级 | W.03 状态层 |
 | 下级 | 无 |
-| 状态 | 已审 |
+| 状态 | 冻结 |
 | 素材 | 设18 §3.1、§5（`lastChange` 增量通知的思路）；demo `设计规范_v0.3/src/22_state.js`（`HX.walk`、图数据 Map）；demo v0.5 `32_sessions.js`（`stat()` 结构摘要）；`P.09` K236、K306 |
 | 最后修改 | 2026-12-05 |
 
@@ -93,7 +93,7 @@ export type GraphState = {
 };
 export type GraphActions = {
   loadHistory(opts?: { refresh?: boolean }): Promise<void>;   // GET /graphs/{id}/ops?branch=&cursor=（监控页 › 操作历史）
-  loadBranches(): Promise<void>;                              // GET /graphs/{id}/branches
+  loadBranches(): Promise<void>;                              // GET /graphs/{id}/branches，响应是 BranchMeta[]（直接数组，不分页、不包装，K292）
   rebaseBranch(name: string): Promise<void>;                  // POST …/branches/{name}/rebase（AI 草稿分支，W.07.01，K116）
   mergePreview(name: string): Promise<Readonly<Record<string, unknown>>>;          // POST …/branches/{name}/merge/preview（M4 契约收紧，K306）
   mergeBranch(name: string, resolutions: readonly Resolution[]): Promise<void>;   // POST …/merge {into:'main', resolutions}；成功后 loadBranches
@@ -215,7 +215,8 @@ const tree  = useGraphStore((s) => (s.model ? structureTree(s.model) : null));
 ### 实施卡
 - 要建 / 要改的文件：`web/src/state/graphModel.ts`、`web/src/state/graphModel.test.ts`、`web/src/state/graphStore.ts`、`web/src/state/graphStore.test.ts`、`web/src/state/graphSelectors.ts`、`web/src/state/graphSelectors.test.ts`、`web/eslint.config.js`
 - 说明：属于第 ⑩b 片 `m1-web-state`（领取顺序 `W.03.01` → `W.03.04` → `W.03.05`，`P.09` K306）。`web/src/state/types.ts` 已由第 ⑨c 片 `W.03.03` 首建，本叶子不修改；`web/eslint.config.js` 只加一条 `no-restricted-imports`：`state/` 和 `ops/` 以外禁止 import `@/state/graphStore`（及 `**/state/graphStore`）的 `GraphWriter`、`GraphIngest`、`createGraphStore`（测试文件和 `pages/history/` 的只读用法除外）；`W0301-T13` 在 `graphStore.test.ts` 中通过 ESLint API 断言 `src/panels/bad.ts` 导入 `GraphWriter` 报错。
-- 不许碰的文件：`web/src/lib/protocol/`（含 `generated/`）、`web/src/state/types.ts`、`web/src/ops/`、`web/src/canvas/`、`schema/`（测试只读 `schema/examples/graph_loop.json`、`graph_minimal.json`）
+- 不许碰的文件：`web/src/lib/protocol/`、`web/src/lib/protocol/generated/`、`web/src/state/types.ts`、`web/src/ops/`、`web/src/canvas/`、`schema/`
+- 说明：测试只读 `schema/examples/graph_loop.json`、`graph_minimal.json`，不改它们。
 - 函数签名：见 §4.1–§4.3。
 - 测试用例：
   - `W0301-T1 往返`：`graph_loop.json`、`graph_minimal.json` 经 `fromDoc` → `toDoc` 与原文规范化 JSON 相等；节点 `params` 里加一个未知键 `x_extra` 也保留
@@ -243,3 +244,4 @@ const tree  = useGraphStore((s) => (s.model ? structureTree(s.model) : null));
 | 2026-11-23 | `GraphChange` 加 `opIds`；`GraphActions` 新增草稿分支的 rebase / 合并预览 / 合并 / 删除和 `promptPreview` | 第 8 棒写 `W.07.01`、`W.07.03`、`W.07.10`；`P.09` K113、K114、K116 |
 | 2026-11-27 | 状态改为"已审"；`Branch` 对齐 `BranchMeta`（K236），`MergePreview`/`PromptPreview` 在 M1 用最小记录占位；实施卡按 R24 重写，`W0301-T12` 移入 `W.11` | M1 第 ⑩b 片 `m1-web-state` 复查（`P.09` K306） |
 | 2026-12-05 | §4.3 写明 `crumbs`、`structureTree` 根层的 `label` 为空串，"根图"由显示组件用 i18n 填；`W0301-T4` 的断言同步改写。接口签名、状态（已审）不变 | `P.09` K287；沟通.md Q12 |
+| 2026-12-05 | 状态改为"冻结"：M1 第 ⑩b 片 `m1-web-state` squash 合并进代码仓库 `main`，提交 `1d433f6d3de2858f9a435a6130a82ab328a4d4cb`（`G.02.06-R21`）；§4 的 `loadBranches` 注释写明响应是 `BranchMeta[]`（`P.09` K292）；实施卡"不许碰"一行的括号说明移到"说明"行，`generated/` 单独列出（`G.02.06-R24` ①） | 独立交叉评审通过（`docs/relay/m1-web-state.review.md`）；设计方代表合并推送 |
