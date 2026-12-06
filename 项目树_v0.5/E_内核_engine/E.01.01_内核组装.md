@@ -40,7 +40,7 @@ type Deps struct {
 
 type ModelConfig struct {
     Providers []llm.ProviderConfig
-    Demo      bool // 演示模式（--fake-llm）：再注册一个 fake 提供方并设为默认
+    Demo      bool // 演示模式（--fake-llm）：由 E.10.08 的演示模式接线处理
 }
 type ToolConfig struct {
     Tools []tools.Impl // 在组装处显式给出（内置工具由调用方逐个构造），不用 init
@@ -56,6 +56,8 @@ func (e *Engine) Events() *obs.Writer           // 产品层写会话事件（B.
 func (e *Engine) Registry() *schema.Registry    // 已加载内置资产的注册表
 func (e *Engine) Ops() *op.Pipeline
 func (e *Engine) Runs() *run.Manager
+func (e *Engine) Models() llm.Source
+func (e *Engine) DefaultModel() (llm.Target, bool)
 func (e *Engine) Authz() authz.Checker
 func (e *Engine) Executors() (*exec.Registry, error) // M1 的六项执行器表（builtin.NewM1 + 资源等四项）
 func (e *Engine) Close(ctx context.Context) error
@@ -66,16 +68,16 @@ type SecretResolver interface {
 ```
 
 ## 5. 行为
-1. **组装顺序**（依赖在前）：注册表 `schema.NewRegistry` 并 `LoadBuiltin(Assets)` → 事件中心 `obs.NewHub(1024)` 和写入器 `obs.NewWriter(Store.Events(), hub, …)` → 模型注册表 `llm.NewRegistry(协议三种, quirks.Load(Assets), Secrets, …)` 并 `SetProviders(ModelConfig.Providers)` → 工具注册表 `tools.NewRegistry()` 并逐个 `Register` → 资源池 `sched.NewPools(Pools, Clock)` → Op 流水线 `op.New(op.Options{Repo: NewOpStore(Store), View: Registry.Live(), Authz: authz.Fixed{}, Now: Clock.Now, NewID: …, Logger})` → 运行管理器 `run.NewManager(run.ManagerConfig{Store, Blobs, Registry: Executors 的 schema 视图, Executors, Authz: authz.Fixed{}, Graphs: Ops, Clock, NewID, Owner: Instance, Lease, Hub, Pools, Logger})`，并接上 `E.16.07` 的模型、工具服务。
+1. **组装顺序**（依赖在前）：注册表 `schema.NewRegistry` 并 `LoadBuiltin(Assets)` → 事件中心 `obs.NewHub(1024)` 和写入器 `obs.NewWriter(Store.Events(), hub, …)` → 模型注册表 `llm.NewRegistry(协议三种, quirks.Load(quirks.Files), Secrets, …)` 并 `SetProviders(ModelConfig.Providers)` → 工具注册表 `tools.NewRegistry()` 并逐个 `Register` → 资源池 `sched.NewPools(Pools, Clock)` → Op 流水线 `op.New(op.Options{Repo: NewOpStore(Store), View: Registry.Live(), Authz: authz.Fixed{}, Now: Clock.Now, NewID: …, Logger})` → 运行管理器 `run.NewManager(run.ManagerConfig{Store, Blobs, Registry: Executors 的 schema 视图, Executors, Authz: authz.Fixed{}, Graphs: Ops, Clock, NewID, Owner: Instance, Lease, Hub, Pools, Logger})`，并接上 `E.16.07` 的模型、工具服务。厂商差异表是 `engine/llm/quirks` 随包嵌入的运行时数据，不属于 `Assets` 的 `schema/` 资产。
 2. **内置资产**：`Assets` 是只读的 `fs.FS`，根目录就是仓库的 `schema/`。测试里用 `os.DirFS("../../schema")`；产品程序里由 `internal/app` 提供一份嵌入的（`go:embed`，见 `B.06` 的归属说明）。注册表加载失败（资产文件格式错）是组装失败：`New` 返回带文件名和行号的错误。
-3. **演示模式**：`ModelConfig.Demo` 为真时，在提供方列表最前面加一个名为 `fake` 的提供方，并把它设为默认模型；真实提供方照常注册。
+3. **演示模式**：`ModelConfig.Demo` 为真时由 `E.10.08` 的 `fake.NewDemoSource` 包装已注册的模型源；运行管理器收到这个 `llm.Source`，`Engine.Models()` 返回它，`Engine.DefaultModel()` 返回 `fake/large-model`。为假时 `Engine.Models()` 返回普通 `llm.Registry`，`DefaultModel()` 返回 `false`。
 4. **执行器表**：`Executors()` 用 `exec/builtin.NewM1` 收录 `Runs().Executors()` 交出的 Agent、上下文装配执行器（`E.16.07`），加上资源、工具、分支、汇合四项。注册只在组装阶段做一次，之后只读。
 5. **关闭**：`Close` 按 `B.01` §4 的顺序：运行管理器停止派发 → 等在飞的执行到安全点（最多 10 秒）→ 刷新事件写入 → 关闭存储。`Store`、`Blobs` 由调用方打开，也由调用方关闭；`Close` 只关内核自己建的东西。
 
 ## 6. 不变量
 - 内核里没有全局可变状态：所有部件都挂在 `Engine` 上，两次 `New` 互不影响
 - `engine` 根包不 import `internal/**`、`cmd/**`、`net/http`
-- 内置资产只从 `Assets` 读，`engine` 不 import 仓库的 `schema/` 目录
+- 内置 `schema/` 资产只从 `Assets` 读；厂商差异表是 `engine/llm/quirks` 自带的嵌入运行时数据，`engine` 不 import 仓库的 `schema/` 目录
 
 ## 7. 错误处理
 必填依赖缺失、资产加载失败、提供方配置不合法、执行器注册冲突：`New` 返回错误，不留下半组装的 `Engine`。
@@ -83,7 +85,7 @@ type SecretResolver interface {
 ## 8. 验收标准
 1. 用 `memstore`、内存 blob、虚拟时钟、假密钥解析器、`os.DirFS` 资产组装出的内核，能提交 Op、启动一次运行并跑到终态
 2. 缺任一必填依赖时 `New` 返回错误，错误里写明缺的是哪一项
-3. 演示模式下默认模型是 fake 提供方
+3. 演示模式的 fake Provider、默认模型和不联网调用由 `E.10.08` 的演示模式修复验收
 4. 内核可以在 `memstore` + `llm/fake` + 虚拟时钟下完整测试，不需要网络和磁盘（`E-R5`）
 
 ### 实施卡
@@ -93,9 +95,10 @@ type SecretResolver interface {
 - 测试用例（都在 `engine_test.go` 里，用 `t.Run("E01-Tn 名称", …)` 起名）：
   - `E01-T1 组装可用`：用 `memstore`、内存 blob、虚拟时钟、假密钥解析器、`os.DirFS("../../schema")` 组装；`Registry().Snapshot()` 里有 13 个内置节点定义；`Executors()` 恰好六项；经 `Ops()` 建一张图、`Runs().Start` 启动一次运行，跑到 `done`，事件流里有 `run.created`、`run.status`
   - `E01-T2 缺必需依赖`：依次把 `Store`、`Blobs`、`Clock`、`Secrets`、`Assets`、`Instance` 置空，`New` 都返回错误且错误里写明缺的是哪一项
-  - `E01-T3 演示模式`：`ModelConfig{Demo: true}` 时，模型注册表里有名为 `fake` 的提供方，默认模型指向它；`Demo: false` 时没有
   - `E01-T4 两次组装互不影响`：两次 `New` 得到两个 `Engine`，各自的注册表、事件中心、运行管理器是不同的实例；一个 `Close` 不影响另一个
   - `E01-T5 内置资产从 Assets 读`：换一份只有 `nodedefs/` 的 `fstest.MapFS`，`New` 返回带文件名的错误，不留半组装的 `Engine`
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `E01-T3 演示模式`：在 `E.10.08` 的演示模式修复中验收 `ModelConfig{Demo: true}` 的 fake Provider、默认模型和不联网调用；本叶不重复验收
 - 允许使用的依赖：标准库 + `G.10` 已登记依赖
 - 禁止事项：`G.02.05` 全部
 - 完成标志：`G.14` 全部条件
@@ -104,3 +107,4 @@ type SecretResolver interface {
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-05 | 新建：内核组装的 M1 口径。`E.01` §2 原来把 `engine.New` 归给"⑦ 总组装"，但没有叶子能领；`Deps` 里的价格表、用量、追踪、编排、恢复在 M1 都没有实现，内置资产也没有入口 | `P.09` K408 |
+| 2026-12-06 | R21 复查：厂商差异表改从 `quirks.Files` 读取；演示模式由 E.10.08 的 `DemoSource` 提供，新增 `Models()`、`DefaultModel()`，E01-T3 移入 E.10.08 的跨叶验收；本叶不在 `engine/llm` 里手写 fake 协议 | `P.09` K419；沟通.md Q39、Q40 |
