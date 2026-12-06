@@ -14,7 +14,7 @@
 把内核交给接口层：建好 `engine.Engine`（`E.01.01`），把内置资产嵌进程序，并提供 `App`——接口层（`internal/api`）唯一可以依赖的产品层入口。
 
 ## 2. 不做什么
-- 不含业务逻辑：会话管理在 `B.06.01`，设置在 `B.06.03`，其余在各自的叶子。
+- 不含业务逻辑：会话管理在 `B.06.01`，图服务在本次 K426 修复范围内（供 `B.04.01` 等接口叶子使用），设置在 `B.06.03`，其余在各自的叶子。
 - 不读配置文件、不开数据目录（`cmd/anydoor` 做好了传进来，`B.02`）。
 
 ## 3. 继承的上级约束
@@ -59,13 +59,26 @@ type Options struct {
     Logger   *slog.Logger
 }
 
-// App 是产品层给接口层的入口；方法随各产品叶子交付逐个加（本叶子只有 Open、Engine、Assets）。
+// App 是产品层给接口层的入口；方法随各产品叶子交付逐个加。
 type App struct{ /* 私有 */ }
 
 func Open(ctx context.Context, o Options) (*App, error)   // 组装内核，失败返回错误
 func (a *App) Engine() *engine.Engine
 func (a *App) Assets() fs.FS
 func (a *App) Close(ctx context.Context) error
+
+// 图服务错误和接口，供 internal/api 使用；接口层不依赖 engine 子包。
+var ErrNotFound, ErrConflict, ErrInvalidGraph error
+
+type GraphService interface {
+    List(ctx context.Context, q GraphListQuery) (GraphPage, error)
+    Create(ctx context.Context, req GraphCreate) (GraphRead, error)
+    Get(ctx context.Context, id, branch string, version int64) (GraphRead, error)
+    PatchTitle(ctx context.Context, id, branch string, req GraphMetaUpdate) (OpsApplied, error)
+    Delete(ctx context.Context, id string, at time.Time) error
+    Validate(ctx context.Context, id, branch string) (GraphValidation, error)
+}
+func (a *App) Graphs() GraphService
 ```
 
 ## 5. 行为
@@ -85,11 +98,12 @@ func (a *App) Close(ctx context.Context) error
 2. 嵌入的资产里有全部 `*.schema.json` 和 `builtin/` 的四个目录，没有 `examples/`
 
 ### 实施卡
-- 要建 / 要改的文件：`internal/app/app.go`、`internal/app/app_test.go`、`internal/app/assets/assets.go`、`internal/app/assets/assets_test.go`、`internal/app/assets/schema/`
+- 要建 / 要改的文件：`internal/app/app.go`、`internal/app/app_test.go`、`internal/app/assets/assets.go`、`internal/app/assets/assets_test.go`、`internal/app/assets/schema/`、`internal/app/graph/`
 - 不许碰的文件：`schema/`、`gen/`、`engine/`、`internal/api/`、`internal/sse/`、其他包的实现文件
 - 测试用例：
   - `B0600-T1 打开与资产`：`Open` 成功；`Engine().Registry().Snapshot()` 里有 13 个内置节点定义；`Assets()` 能读到每个 `*.schema.json`，读不到 `examples/` 下的任何文件，并逐项确认 `internal/app/assets/schema/` 与仓库 `schema/` 源一致
   - `B0600-T2 内核组装失败`：`Options` 缺必填项（如 `Instance` 为空）时 `Open` 返回错误，错误里写明缺的是哪一项
+  - `B0600-T3 图服务错误出口`：图服务把存储/Op 错误归一为 `ErrNotFound`、`ErrConflict`、`ErrInvalidGraph`，`errors.Is` 可判断；列表、读取、改标题、校验的成功路径由 B.04.01 调用
 - 允许使用的依赖：标准库 + `G.10` 已登记依赖
 - 禁止事项：`G.02.05` 全部
 - 完成标志：`G.14` 全部条件
@@ -99,3 +113,4 @@ func (a *App) Close(ctx context.Context) error
 |---|---|---|
 | 2026-12-05 | 新建：产品层入口。`internal/app/app.go`（B.06-R3）原来没有实施叶子；内核需要的内置资产 `fs.FS`（K408）要有人嵌入 | `P.09` K411 |
 | 2026-12-06 | R21/Q46：`go:embed` 改为嵌入 `internal/app/assets/schema/` 的同步副本，`assets.FS` 用 `fs.Sub` 返回 schema 根；白名单增加该目录，T1 增加副本与源一致性检查 | `P.09` K424 |
+| 2026-12-06 | K426/Q51：产品层入口扩展图服务修复范围，新增 `internal/app/graph/` 与 `B0600-T3`，向 API 暴露列表、读取、改标题、校验和具名错误出口，解除 B.04.01 的 depcheck 阻塞；恢复接口仍由存储修复片提供 | `P.09` K426；沟通.md Q49、Q50、Q51 |
