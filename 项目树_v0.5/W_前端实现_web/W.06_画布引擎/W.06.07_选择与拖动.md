@@ -84,7 +84,7 @@ type Active =                                            // 同一时刻只有�
 | 顺序 | 条件 | 结果 |
 |---|---|---|
 | 1 | 不是主键也不是中键 | 不处理（右键由 §6.6 处理） |
-| 2 | 目标在 `[data-ctl]`、`button`、`[data-act]`、`.hx-node__ai`、`input`、`textarea`、`hx-canvas-ui` 的浮层里 | `ignore`（模式 `control`，直到松开） |
+| 2 | 目标在 `[data-ctl]`、`button`、`[data-act]`、`.hx-node__ai`、`input`、`textarea`、`hx-canvas__ui` 的浮层里 | `ignore`（模式 `control`，直到松开） |
 | 3 | 中键；或主键且（按住空格 `setTempPan(true)`、或 `ui.tool='pan'`） | `pan`（`U.13.02` §2） |
 | 4 | 端口圆点（`.hx-port__dot`） | `port`：交给 `W.06.08`（只读、LOD 第 3 级时降为第 5 行的节点处理） |
 | 5 | 节点 / 便签 | `node` / `note`；`additive` = `Shift` 或 `Mod`；`onThumb` = 目标在 `.hx-node__thumb` 里 |

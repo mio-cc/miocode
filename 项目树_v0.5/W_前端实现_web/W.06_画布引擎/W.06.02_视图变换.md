@@ -86,7 +86,7 @@ export function watchResize(ctx: EngineCtx, onResize: (size: { w: number; h: num
 | 其余 | 触控板双指滑动 | 平移，`panBy(−deltaX, −deltaY)` |
 - 单次事件的 `f` 夹到 `[0.5, 2]`，防止异常大的增量一下跳满。
 - 监听挂在根元素上，`passive: false` 并 `preventDefault()`（阻止页面滚动）；处理函数只记录意图，计算放进 `rAF`（多次滚轮在一帧内合并：缩放因子相乘、平移量相加，以最后一次的光标位置为中心）。
-- 目标在节点的多行文本框、可滚动的内联控件、`hx-canvas-ui` 里的浮层上时不处理，交给元素自己（`U.10.07-R2`）。
+- 目标在节点的多行文本框、可滚动的内联控件、`hx-canvas__ui` 里的浮层上时不处理，交给元素自己（`U.10.07-R2`）。
 
 ### 6.5 适应画布、聚焦、移进视口
 - `cmd.fit()`：`b = geom.bounds()`（当前层的节点和便签）；`fitTarget(b, size, insets)`：可见区域 `W = max(200, w − left − right)`、`H = max(160, h − top − bottom)`；`k = clamp(min(W / (b.w + 2·FIT_PAD), H / (b.h + 2·FIT_PAD)), 0.2, maxK=1)`；内容中心对准可见区域中心。空层：`k = 1`，世界原点放在可见区域中心。`insets` 取 `ui.layout.fitInsets`（`U.09.01-R1`、`W.02.02` §6.3），所以子图里会避开父图位置卡。

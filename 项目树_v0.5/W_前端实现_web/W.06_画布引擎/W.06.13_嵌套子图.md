@@ -107,7 +107,7 @@ div.hx-peek[role=dialog][aria-label="{名称} 的预览"]    style: transform: t
 |---|---|
 | 点"里面还有"的 chip | `path.push(id)`，`view` 重新适应，重画；出现"回到「上一个」" |
 | 点"回到「…」" | `path.pop()`，重画 |
-| 在简化图上拖动 / 滚轮 | 平移 / 以光标为中心缩放浮层里的 `view`（`k` 夹到 0.2–2.5）；只重画这个 canvas。主画布不受影响（滚轮目标在 `hx-canvas-ui` 的浮层里，`W.06.02` §6.4 跳过） |
+| 在简化图上拖动 / 滚轮 | 平移 / 以光标为中心缩放浮层里的 `view`（`k` 夹到 0.2–2.5）；只重画这个 canvas。主画布不受影响（滚轮目标在 `hx-canvas__ui` 的浮层里，`W.06.02` §6.4 跳过） |
 | 点"进入编辑"或按 `Enter` | `emit('nav.enter', {containerId: path 的最后一个})`；浮层随换层关闭。跨多层也只发一次（`W.02.01` §6.1：直达只 push 一条） |
 | 点"在结构树中定位" | `emit('tree.locate', {scope: path 的最后一个})`（K104） |
 | 点关闭、按 `Esc` | `closePeek()` |

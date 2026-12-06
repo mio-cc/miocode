@@ -153,8 +153,8 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 6. 双击容器节点：地址栏 `scope` 变为该节点（经 `nav.enter` → `enterLayer`），画布进入那一层。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/Canvas.tsx`、`web/src/canvas/CanvasOverlays.tsx`、`web/src/canvas/adapters.ts`、`web/src/canvas/Canvas.test.tsx`、`web/src/canvas/core/engine.ts`、`web/src/canvas/core/engine.test.ts`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/frame.ts`、`web/src/canvas/core/frame.test.ts`、`web/src/canvas/core/emitter.ts`、`web/src/canvas/core/emitter.test.ts`、`web/src/canvas/core/scene.ts`、`web/src/canvas/core/scene.test.ts`、`web/src/canvas/core/scene.css`
-  - 说明：types.ts 放 `W.06` §4.2–§4.4 的全部类型；scene.css 是骨架层次和 --hx-z-canvas 层级。还没实现的模块，在 engine.test.ts 里用 `W.06` §4.4 形状的空实现占位，不进产品代码。
+- 要建 / 要改的文件：`web/src/canvas/Canvas.tsx`、`web/src/canvas/CanvasOverlays.tsx`、`web/src/canvas/adapters.ts`、`web/src/canvas/Canvas.test.tsx`、`web/src/canvas/core/engine.ts`、`web/src/canvas/core/engine.test.ts`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/frame.ts`、`web/src/canvas/core/frame.test.ts`、`web/src/canvas/core/emitter.ts`、`web/src/canvas/core/emitter.test.ts`、`web/src/canvas/core/scene.ts`、`web/src/canvas/core/scene.test.ts`、`web/src/canvas/core/scene.css`、`web/src/lib/i18n/zh.ts`
+  - 说明：types.ts 放 `W.06` §4.2–§4.4 的全部类型；scene.css 是骨架层次和 --hx-z-canvas 层级。`web/src/lib/i18n/zh.ts` 只允许新增 `canvas.aria.root`、`canvas.aria.roledesc` 两个键，值均为“画布”。还没实现的模块，在 engine.test.ts 里用 `W.06` §4.4 形状的空实现占位，不进产品代码。
 - 不许碰的文件：`web/src/canvas/core/view/`、`web/src/canvas/core/render/`、`web/src/canvas/core/interact/`、`web/src/canvas/core/geom/`、`web/src/canvas/core/layout/`、`web/src/canvas/core/minimap/`、`web/src/canvas/core/nest/`、`web/src/canvas/core/ghost/`、`web/src/canvas/core/runBridge.ts`（这些是其他叶子的文件，本叶子只调用它们的工厂）、`web/src/state/`、`web/src/ops/`、`web/src/lib/`、`web/src/shell/`、`web/src/panels/`
 - 函数签名：见 §4 与 `W.06` §4.2–§4.4。
 - 测试用例（vitest + jsdom，假 `raf`、假 store）：
@@ -182,4 +182,5 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 | 2026-11-23 | `bind` 第 ⑤ 步补 `runBridge.resync`、`ghost.sync`，新增第 ⑦ 步 `nest.docSwitched`；`adaptKeys` 补 `overlay`；预览浮层不再是第二个引擎，§4.1、§10 验收 3、`W0601-T12` 改用回放画布 / 子图库预览 | 第 7 棒写 `W.06.09`–`W.06.15`；`P.09` K103、K104 |
 | 2026-11-23 | §6.8 连接、角色卡下拉的数据来源定为 `hubStore`；"新建连接…"创建后回填 | 第 9 棒写 `W.09.02`、`W.09.04`；`P.09` K143、K144 |
 | 2026-12-05 | 第 ⑪a 片 `m1-canvas-core` 复查（K291），状态改为"已审"：实施卡按 R24 重写白名单行（逐个写出 engine、frame、emitter、scene 的测试文件；原来的"对应的 `*.test.ts`"relay 读不出来）；`W0601-T13` 端到端移入第 ⑫ 片 `W.12`；§6.3 写明 M1 不建 ghost 模块、不订阅 model（K290）。接口、行为不变。领取排在第 ⑩c 片 `W.05` 之后（`types.ts` 依赖 `@/ops/types`） | `P.09` K290、K291 |
+| 2026-12-06 | Q41/K420：按 G.04.06 将骨架类名统一为 `hx-world__ui`、`hx-canvas__ui`；白名单增加 `web/src/lib/i18n/zh.ts`，只允许新增 `canvas.aria.root`、`canvas.aria.roledesc` 两个“画布”键，修复 W.06.02/W.06.07/W.06.13 的引用 | `P.09` K420；沟通.md Q41 |
 | 2026-11-23 | §6.5 加性能构建里的帧阶段标记 | 第 10 棒写 `W.11`；`P.09` K168 |
