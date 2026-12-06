@@ -132,3 +132,4 @@ func IsBadRequest(error) bool
 | 2026-12-06 | R21/Q46：`go:embed` 改为嵌入 `internal/app/assets/schema/` 的同步副本，`assets.FS` 用 `fs.Sub` 返回 schema 根；白名单增加该目录，T1 增加副本与源一致性检查 | `P.09` K424 |
 | 2026-12-06 | K426/Q51：产品层入口扩展图服务修复范围，新增 `internal/app/graph/` 与 `B0600-T3`，向 API 暴露列表、读取、改标题、校验和具名错误出口，解除 B.04.01 的 depcheck 阻塞；恢复接口仍由存储修复片提供 | `P.09` K426；沟通.md Q49、Q50、Q51 |
 | 2026-12-06 | K428/Q53：产品层入口继续扩展 OpsService，新增 `internal/app/ops/` 与 `B0600-T4`，向 API 暴露 Submit、History、Undo、Redo、RevertOp 及具名错误出口；无可撤销归一为成功空 applied，GraphConflictDetails 由产品层统一构造 | `P.09` K428；沟通.md Q53 |
+| 2026-12-06 | K428 补充：B.04.02 先交付不依赖 OpsService 的 History/Undo/Redo/Revert，Submit、无可撤销空 applied 和错误映射待 OpsService 实现后回补 | `P.09` K428；沟通.md Q54 |
