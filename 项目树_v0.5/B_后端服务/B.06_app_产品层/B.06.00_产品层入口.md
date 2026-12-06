@@ -133,9 +133,9 @@ func IsRunInvalid(error) bool
 2. `internal/app/assets/schema/` 是构建前从仓库 `schema/` 同步的嵌入副本：包含根下全部 `*.schema.json` 和 `builtin/`（不含 `examples/`）。`assets.FS` 用 `fs.Sub` 把 `schema/` 子目录作为根交给内核；`assets_test.go` 逐项核对副本和仓库源一致，并确认没有 `examples/`。同步步骤不得修改源 `schema/` 或生成 `gen/`。嵌入在编译时完成，和 `schema/builtin/messages` 的嵌入互不相干。
 3. 演示模式（`--fake-llm`）由 `engine.ModelConfig.Demo` 表达，本叶子不做别的处理。
 4. **RunService（K431）**：`App.Runs()` 返回本产品层的完整 M1 运行服务；`internal/api` 只调用该服务，不直接依赖 `engine/run`。
-   - `Start` 将 `gen.RunStart` 映射为 `run.StartRequest`：branch 缺省 `main`、version 缺省最新、inputs 缺省空对象、budget/session_id 原样传递；actor 由调用方显式传入。成功返回实际 `run_id`、冻结的 `graph_version` 和初始 status。`run.start` 拒绝归一为 `ErrForbidden`；冻结预检拒绝归一为 `ErrRunUnsupported`，图校验失败归一为 `ErrRunInvalid`，均保留原错误链。
-   - `List`、`Get` 对每个返回的运行按 `run.read` 判定；列表支持 `graph_id`、`session_id`、`status`、不透明 cursor 和 limit 过滤/分页，只返回该 actor 可读的运行。`Get` 返回持久化 `RunMeta`；`current_path` 按节点状态投影里 `running` / `waiting` 的 `Loc` 生成并按 `exec_key` 排序，M1 的 `pending_approvals` 恒为 0。
-   - `Nodes`、`NodeDetail` 按 `trace.read` 判定。`Nodes` 返回同一运行当前持久化的节点状态投影，`seq = RunMeta.LastSeq`；`scope` 是 `Loc.Path` 的路径前缀（只匹配完整路径段），`node_id` 是精确 ULID 过滤，两者同时传入时取交集；items 按 `exec_key` 排序，空结果为 `[]`。`NodeDetail` 必须用完整 `exec_key` 精确定位同一运行的一次节点执行，再从同运行、同 `Loc` 的事件组装输入/输出引用、最近一次 `prompt.rendered.ref`、全部 `llm.call` / `tool.call`、上下文输入 `context` 的 `ctx_ref`、状态/错误/费用和起止时间；缺失运行返回 `ErrRunNotFound`，不存在的执行键也返回 `ErrRunNotFound`。只返回引用、不读取 blob 正文；读取内容仍须由运行工作区的引用权限控制。
+   - `Start` 将 `gen.RunStart` 映射为 `run.StartRequest`：branch 缺省 `main`、version 缺省最新、inputs 缺省空对象、session_id 原样传递；M1 的 `gen.RunStart` 没有 budget 字段，不新增字段；actor 由调用方显式传入。成功返回实际 `run_id`、冻结的 `graph_version` 和初始 status。`run.start` 拒绝归一为 `ErrForbidden`；冻结预检拒绝归一为 `ErrRunUnsupported`，图校验失败归一为 `ErrRunInvalid`，均保留原错误链。
+   - `List`、`Get` 对每个返回的运行按 `run.read` 判定；列表支持 `graph_id`、`session_id`、`status`、不透明 cursor 和 limit 过滤/分页，只返回该 actor 可读的运行。分页先按 `E.07.01` 的 RunRepo 取原始页，再过滤不可读项；允许短页或空页仍带 `next_cursor`，游标原样取原始页、不按过滤后最后一项重算。调用方以缺少 `next_cursor` 为结束，连续翻页不得重复、漏掉可读项或游标不推进（K432）。`Get` 返回持久化 `RunMeta`；`current_path` 按节点状态投影里 `running` / `waiting` 的 `Loc` 生成并按 `exec_key` 排序，M1 的 `pending_approvals` 恒为 0。
+   - `Nodes`、`NodeDetail` 按 `trace.read` 判定。`Nodes` 返回同一运行当前持久化的节点状态投影，`seq = RunMeta.LastSeq`；`scope` 是 `Loc.Path` 的路径前缀（只匹配完整路径段），`node_id` 是精确 ULID 过滤，两者同时传入时取交集；items 按 `exec_key` 排序，空结果为 `[]`。`NodeDetail` 必须用完整 `exec_key` 精确定位同一运行的一次节点执行，再按 `C.06.05-R5` 的 `obs.ExecKey(event.Loc)` 等于目标完整键筛选同运行事件（不把可变显示路径作为执行身份），组装输入/输出引用、最近一次 `prompt.rendered.ref`、全部 `llm.call` / `tool.call`、上下文输入 `context` 的 `ctx_ref`、状态/错误和起止时间；`cost_micros` 是筛选后每条 `llm.call.cost_micros` 的和，没有调用时为 0，不与 `NodeStateRow.CostMicros` 再次相加（K432）。缺失运行返回 `ErrRunNotFound`，不存在的执行键也返回 `ErrRunNotFound`。只返回引用、不读取 blob 正文；读取内容仍须由运行工作区的引用权限控制。
    - `Pause`、`Resume` 用 `run.pause` 判定，`Cancel` 用 `run.cancel` 判定；actor 显式传给内核。只控制当前进程中仍有活动句柄的运行；持久化运行不存在活动句柄或已终态时返回 `ErrRunState`，不声称已恢复运行。成功后返回最新持久化 `RunMeta`。授权拒绝统一归一为 `ErrForbidden`；不存在统一归一为 `ErrRunNotFound`；不允许的状态/已退出控制统一归一为 `ErrRunState`。
    - 运行查询、节点投影和详情都只读 `Store` / `Events` / `Blobs` 的公开接口；不得绕过事件日志或直接修改运行状态。actor 缺失或字段无效返回 `ErrBadRequest`。列表、投影、详情中的事件解码错误原样返回并带上下文，不跳过损坏记录。
 
@@ -151,14 +151,14 @@ func IsRunInvalid(error) bool
 2. 嵌入的资产里有全部 `*.schema.json` 和 `builtin/` 的四个目录，没有 `examples/`
 
 ### 实施卡
-- 要建 / 要改的文件：`internal/app/app.go`、`internal/app/app_test.go`、`internal/app/assets/assets.go`、`internal/app/assets/assets_test.go`、`internal/app/assets/schema/`、`internal/app/graph/`、`internal/app/ops/`、`internal/app/runs/`
+- 要建 / 要改的文件：`internal/app/app.go`、`internal/app/app_test.go`、`internal/app/assets/assets.go`、`internal/app/assets/assets_test.go`、`internal/app/assets/schema/`、`internal/app/graph/`、`internal/app/ops/`、`internal/app/runs/`、`internal/app/runs/runs.go`、`internal/app/runs/runs_test.go`
 - 不许碰的文件：`schema/`、`gen/`、`engine/`、`internal/api/`、`internal/sse/`、其他包的实现文件
 - 测试用例：
   - `B0600-T1 打开与资产`：`Open` 成功；`Engine().Registry().Snapshot()` 里有 13 个内置节点定义；`Assets()` 能读到每个 `*.schema.json`，读不到 `examples/` 下的任何文件，并逐项确认 `internal/app/assets/schema/` 与仓库 `schema/` 源一致
   - `B0600-T2 内核组装失败`：`Options` 缺必填项（如 `Instance` 为空）时 `Open` 返回错误，错误里写明缺的是哪一项
   - `B0600-T3 图服务错误出口`：图服务把存储/Op 错误归一为 `ErrNotFound`、`ErrConflict`、`ErrInvalidGraph`，`errors.Is` 可判断；列表、读取、改标题、校验的成功路径由 B.04.01 调用
   - `B0600-T4 Op 服务错误出口`：OpsService 把 Op 错误归一为 `ErrNodeLocked`、`ErrEstopped`、`ErrForbidden`、`ErrBadRequest`，`Is*` 可判断；无可撤销归一为成功空 applied
-  - `B0600-T5 RunService 行为与错误出口`：用 memstore、内存 blob、固定时钟和假图/假事件运行完整服务；验证 Start 的默认值与返回、List 过滤分页和 run.read、Get 的当前路径、Pause/Resume/Cancel 的 actor 与持久化返回、Nodes 的 seq/scope/node_id 交集、NodeDetail 按完整 exec_key 聚合 node.input/output、ctx_ref、prompt_ref、llm_calls、tool_calls、状态/错误/费用/时间；缺失运行/exec_key、无效查询、未授权、已终态或无活动句柄分别归一到 `ErrRunNotFound`、`ErrBadRequest`、`ErrForbidden`、`ErrRunState`，`errors.Is` / `Is*` 可判断；详情只返回同运行事件里的引用，不读取 blob 正文
+  - `B0600-T5 RunService 行为与错误出口`：用 memstore、内存 blob、固定时钟和假图/假事件运行完整服务；验证 Start 的默认值与返回、List 过滤分页和 run.read、Get 的当前路径、Pause/Resume/Cancel 的 actor 与持久化返回、Nodes 的 seq/scope/node_id 交集、NodeDetail 按完整 exec_key 聚合 node.input/output、ctx_ref、prompt_ref、llm_calls、tool_calls、状态/错误/费用/时间；缺失运行/exec_key、无效查询、未授权、已终态或无活动句柄分别归一到 `ErrRunNotFound`、`ErrBadRequest`、`ErrForbidden`、`ErrRunState`，`errors.Is` / `Is*` 可判断；详情只返回同运行事件里的引用，不读取 blob 正文；追加 K432 场景：不可读记录占满原始页时返回空 items 但保留推进的游标，顺游标走到底无重复/漏项；同节点不同 attempt/Scopes 的调用不串入详情，即使同一执行的显示 Path 不同也按规范化执行键匹配；至少两条同执行模型调用有非零费用，返回费用之和且不重复计投影费用。正例事件/Loc/WsRef/枚举均符合 `C.06.02`、`C.06.05`，不得用非法引用、虚构执行键或非法策略值代替正例
 - 允许使用的依赖：标准库 + `G.10` 已登记依赖
 - 禁止事项：`G.02.05` 全部
 - 完成标志：`G.14` 全部条件
@@ -173,3 +173,4 @@ func IsRunInvalid(error) bool
 | 2026-12-06 | K429/Q55：OpsService 方法显式接收 `gen.Actor`，History 使用产品层 `HistoryQuery`，不新增 `gen.OpQuery`；同一产品修复范围预留 `RunService`、`RunQuery`、`NodeQuery` 和运行错误判断，解除后续 B.04.03 的 depcheck 阻塞 | `P.09` K429；沟通.md Q55 |
 | 2026-12-06 | K428 补充：B.04.02 先交付不依赖 OpsService 的 History/Undo/Redo/Revert，Submit、无可撤销空 applied 和错误映射待 OpsService 实现后回补 | `P.09` K428；沟通.md Q54 |
 | 2026-12-07 | K431：补齐预留的 RunService 产品层实现及 M1 行为、T5；覆盖启动、列表、概览、控制、节点投影与详情、授权和错误归一；B.04.03 保持 HTTP 适配边界 | `P.09` K431；沟通.md Q56 |
+| 2026-12-07 | K432/Q58：允许授权过滤后的短页/空页，沿用原始页游标；NodeDetail 按 C.06.05 的规范执行键筛选事件，节点费用仅累加该执行的模型调用；T5 增加授权分页、跨迭代隔离、费用及合法夹具断言；修正 RunStart 不含 budget 的描述，白名单逐个补列现有 runs 实施文件 | `P.09` K432；沟通.md Q58 |
