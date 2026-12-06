@@ -144,7 +144,7 @@ export type EngineCommands = {                              // 引擎命令（P.
 ```ts
 // web/src/canvas/core/engine.ts（W.06.01）
 export class CanvasEngine {
-  constructor(root: HTMLDivElement, deps: EngineDeps);
+  constructor(root: HTMLDivElement, deps: EngineDeps, modules?: Partial<ModuleFactories>);
   readonly events: { on<K extends keyof EngineEvents>(k: K, fn: (p: EngineEvents[K]) => void): () => void };
   readonly cmd: EngineCommands;
   bind(doc: BoundDoc | null): void;     // 切换会话、换图；null = 空白画布（U.14.02）
@@ -174,8 +174,8 @@ export type EngineCtx = {
   view(): View;  viewport(): { w: number; h: number };  toWorld(s: Pt): Pt;  toScreen(w: Pt): Pt;
   readonly(): boolean;        // §6.6
   live: Map<Ulid, Pt>;        // 拖动中节点的实时位置（W.06.07 写，geom.pos 先读它）
-  vp: ViewportApi;  geom: Geom;  pool: Pool;  lod: LodApi;  nodes: NodeLayer;  edges: EdgeLayer;
-  pointer: PointerApi;  sel: SelectionApi;  drag: DragApi;  link: LinkApi;  nest: NestApi;  thumbs: ThumbPainter;
+  vp?: ViewportApi;  geom?: Geom;  pool?: Pool;  lod?: LodApi;  nodes?: NodeLayer;  edges?: EdgeLayer;
+  pointer?: PointerApi;  sel?: SelectionApi;  drag?: DragApi;  link?: LinkApi;  nest?: NestApi;  thumbs?: ThumbPainter;
 };
 ```
 
@@ -241,6 +241,7 @@ export type ThumbPainter = { paint(cv: HTMLCanvasElement, src: { model: GraphMod
 - `GraphModel`、`NodeRec`、`CanvasSelection`、`LiveRun`、`Precheck` 分别来自 `W.03.01`、`W.03.03`、`W.03.04`、`W.05` 的导出类型（`W.01-R6`）。
 - `NodeShape` 的端口类型：声明里是 `$T` 的端口取 `OpsApi.portTypes(scope)` 的推断结果（`W.05` §4.1，`P.09` K99），推断不到为声明值；显示类别按 `C.04.01-R4`。`firstFit` 用 `OpsApi.fits(src, dst)`（同样是 K99 新增）判断两个数据类型能不能接。
 - 模块用工厂创建：`createXxx(ctx): Xxx & { dispose(): void }`，由 `engine.ts` 按 §6.1 的顺序组装；模块之间不互相 import 实现文件，只用 `EngineCtx` 上的接口。
+- 构造函数第三个参数 `modules?: Partial<ModuleFactories>` 是各叶子模块工厂的唯一注入点（`W.06.01` 定义）。未提供的工厂对应的 `EngineCtx` 字段为空，调用方须判空并按空操作处理；测试可注入空实现验证组装顺序和销毁行为。
 
 ## 5. 数据结构
 - 协议类型只从 `@/lib/protocol` 导入；store 状态类型从 `@/state/*` 导入类型（`W.01-R6`）。
@@ -372,3 +373,4 @@ URL 变化 → 工作区 `setLocation` → view `enterScope(scope)` → 引擎�
 | 2026-11-23 | §6.3 订阅表加 catalog `libSigs`（只有 `ref` 的子图引用的端口签名，替代 K104 的临时做法） | 第 9 棒写 `W.09.02`；`P.09` K145 |
 | 2026-11-23 | R8 与 §4.2 `EngineDeps.t` 注释：允许 `common.` 键，预检的 `textKey` 原样传入 | 第 10 棒写 `W.10`；`P.09` K159 |
 | 2026-12-06 | K420：按 G.04.06 将 DOM 骨架的 `hx-world-ui`、`hx-canvas-ui` 统一为 `hx-world__ui`、`hx-canvas__ui`；相关交互文档同步引用 | `P.09` K420；W.06.01 Q41 |
+| 2026-12-06 | K421：`CanvasEngine` 增加可选 `modules?: Partial<ModuleFactories>` 注入点，未提供的模块在 `EngineCtx` 上缺省并按空操作处理；W.06.01 测试注入空实现，后续叶子沿用该接口 | `P.09` K421；W.06.01 Q43 |

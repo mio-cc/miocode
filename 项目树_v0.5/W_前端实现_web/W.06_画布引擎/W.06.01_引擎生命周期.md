@@ -51,7 +51,7 @@ export function adaptTheme(c: typeof themeController): ThemeHooks;           // 
 ### 4.2 引擎一侧
 ```ts
 // web/src/canvas/core/engine.ts —— 签名见 W.06 §4.2
-export class CanvasEngine { constructor(root: HTMLDivElement, deps: EngineDeps); /* events, cmd, bind, dropDoc, destroy */ }
+export class CanvasEngine { constructor(root: HTMLDivElement, deps: EngineDeps, modules?: Partial<ModuleFactories>); /* events, cmd, bind, dropDoc, destroy */ }
 
 // web/src/canvas/core/frame.ts
 export function createFrame(o: { raf: (cb: FrameRequestCallback) => number; caf: (h: number) => void;
@@ -71,6 +71,9 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 
 ### 4.3 依赖
 `W.06` §4.2–§4.4 的全部类型；`W.03` §4.2 的 `useCanvasStores`、`useAppStores`、`CanvasStores`；`W.03.03` 的 `UiStoreApi`、`selectionOf`、`canvasReadonly`；`W.03.05` 的 `WorkspaceManager.current().onDispose`；`W.05` 的 `opsFor`、`OpsApi`；`W.02.01` 的 `useNav`；`W.02.03` 的 `themeController`；`W.02.04` 的 `keys`；`W.04.01` 的 `newUlid`（经 `@/lib/protocol`）；`W.10` 的 `t`；`W.08.04` 的 `Popover`（只在 `CanvasOverlays.tsx`）。
+
+### 4.4 模块工厂注入
+`CanvasEngine` 的第三个可选参数 `modules?: Partial<ModuleFactories>` 是各叶子模块工厂的唯一注入点。W.06.01 按 W.06 §6.1 顺序调用已注入的工厂；未注入的模块在 `EngineCtx` 上保持缺省/空操作，所有调用点先判断模块存在。后续叶子沿用同一注入接口，不在 W.06.01 中实现其他叶子的功能。
 
 ## 5. 数据结构
 - 引擎私有：`BoundDoc` 与它的订阅句柄列表 `unsubs: (() => void)[]`；脏标记 `pending: SceneChange`（多次 `change` 在一帧内合并：集合取并，`full` 取或）。
@@ -183,4 +186,5 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 | 2026-11-23 | §6.8 连接、角色卡下拉的数据来源定为 `hubStore`；"新建连接…"创建后回填 | 第 9 棒写 `W.09.02`、`W.09.04`；`P.09` K143、K144 |
 | 2026-12-05 | 第 ⑪a 片 `m1-canvas-core` 复查（K291），状态改为"已审"：实施卡按 R24 重写白名单行（逐个写出 engine、frame、emitter、scene 的测试文件；原来的"对应的 `*.test.ts`"relay 读不出来）；`W0601-T13` 端到端移入第 ⑫ 片 `W.12`；§6.3 写明 M1 不建 ghost 模块、不订阅 model（K290）。接口、行为不变。领取排在第 ⑩c 片 `W.05` 之后（`types.ts` 依赖 `@/ops/types`） | `P.09` K290、K291 |
 | 2026-12-06 | Q41/K420：按 G.04.06 将骨架类名统一为 `hx-world__ui`、`hx-canvas__ui`；白名单增加 `web/src/lib/i18n/zh.ts`，只允许新增 `canvas.aria.root`、`canvas.aria.roledesc` 两个“画布”键，修复 W.06.02/W.06.07/W.06.13 的引用 | `P.09` K420；沟通.md Q41 |
+| 2026-12-06 | Q43/K421：`CanvasEngine` 增加可选 `modules?: Partial<ModuleFactories>`；按 §6.1 顺序组装已注入模块，缺失模块保持空操作并判空，测试用空实现覆盖组装与销毁 | `P.09` K421；沟通.md Q43 |
 | 2026-11-23 | §6.5 加性能构建里的帧阶段标记 | 第 10 棒写 `W.11`；`P.09` K168 |
