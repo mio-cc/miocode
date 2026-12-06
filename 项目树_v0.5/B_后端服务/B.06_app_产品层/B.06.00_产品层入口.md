@@ -79,6 +79,22 @@ type GraphService interface {
     Validate(ctx context.Context, id, branch string) (GraphValidation, error)
 }
 func (a *App) Graphs() GraphService
+
+// OpsService 是接口层的 Op 入口；请求和响应只用 gen 结构，避免 internal/api 依赖 engine/op。
+type OpsService interface {
+    Submit(ctx context.Context, graphID string, req gen.OpsRequest) (gen.OpsApplied, error)
+    History(ctx context.Context, graphID string, query gen.OpQuery) (gen.OpRecordPage, error)
+    Undo(ctx context.Context, graphID string, req gen.UndoRequest) (gen.OpsApplied, error)
+    Redo(ctx context.Context, graphID string, req gen.UndoRequest) (gen.OpsApplied, error)
+    RevertOp(ctx context.Context, graphID, opID string) (gen.OpsApplied, error)
+}
+func (a *App) Ops() OpsService
+
+var ErrNodeLocked, ErrEstopped, ErrForbidden, ErrBadRequest error
+func IsNodeLocked(error) bool
+func IsEstopped(error) bool
+func IsForbidden(error) bool
+func IsBadRequest(error) bool
 ```
 
 ## 5. 行为
@@ -98,12 +114,13 @@ func (a *App) Graphs() GraphService
 2. 嵌入的资产里有全部 `*.schema.json` 和 `builtin/` 的四个目录，没有 `examples/`
 
 ### 实施卡
-- 要建 / 要改的文件：`internal/app/app.go`、`internal/app/app_test.go`、`internal/app/assets/assets.go`、`internal/app/assets/assets_test.go`、`internal/app/assets/schema/`、`internal/app/graph/`
+- 要建 / 要改的文件：`internal/app/app.go`、`internal/app/app_test.go`、`internal/app/assets/assets.go`、`internal/app/assets/assets_test.go`、`internal/app/assets/schema/`、`internal/app/graph/`、`internal/app/ops/`
 - 不许碰的文件：`schema/`、`gen/`、`engine/`、`internal/api/`、`internal/sse/`、其他包的实现文件
 - 测试用例：
   - `B0600-T1 打开与资产`：`Open` 成功；`Engine().Registry().Snapshot()` 里有 13 个内置节点定义；`Assets()` 能读到每个 `*.schema.json`，读不到 `examples/` 下的任何文件，并逐项确认 `internal/app/assets/schema/` 与仓库 `schema/` 源一致
   - `B0600-T2 内核组装失败`：`Options` 缺必填项（如 `Instance` 为空）时 `Open` 返回错误，错误里写明缺的是哪一项
   - `B0600-T3 图服务错误出口`：图服务把存储/Op 错误归一为 `ErrNotFound`、`ErrConflict`、`ErrInvalidGraph`，`errors.Is` 可判断；列表、读取、改标题、校验的成功路径由 B.04.01 调用
+  - `B0600-T4 Op 服务错误出口`：OpsService 把 Op 错误归一为 `ErrNodeLocked`、`ErrEstopped`、`ErrForbidden`、`ErrBadRequest`，`Is*` 可判断；无可撤销归一为成功空 applied
 - 允许使用的依赖：标准库 + `G.10` 已登记依赖
 - 禁止事项：`G.02.05` 全部
 - 完成标志：`G.14` 全部条件
@@ -114,3 +131,4 @@ func (a *App) Graphs() GraphService
 | 2026-12-05 | 新建：产品层入口。`internal/app/app.go`（B.06-R3）原来没有实施叶子；内核需要的内置资产 `fs.FS`（K408）要有人嵌入 | `P.09` K411 |
 | 2026-12-06 | R21/Q46：`go:embed` 改为嵌入 `internal/app/assets/schema/` 的同步副本，`assets.FS` 用 `fs.Sub` 返回 schema 根；白名单增加该目录，T1 增加副本与源一致性检查 | `P.09` K424 |
 | 2026-12-06 | K426/Q51：产品层入口扩展图服务修复范围，新增 `internal/app/graph/` 与 `B0600-T3`，向 API 暴露列表、读取、改标题、校验和具名错误出口，解除 B.04.01 的 depcheck 阻塞；恢复接口仍由存储修复片提供 | `P.09` K426；沟通.md Q49、Q50、Q51 |
+| 2026-12-06 | K428/Q53：产品层入口继续扩展 OpsService，新增 `internal/app/ops/` 与 `B0600-T4`，向 API 暴露 Submit、History、Undo、Redo、RevertOp 及具名错误出口；无可撤销归一为成功空 applied，GraphConflictDetails 由产品层统一构造 | `P.09` K428；沟通.md Q53 |
