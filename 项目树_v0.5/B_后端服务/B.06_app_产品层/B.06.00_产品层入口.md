@@ -25,10 +25,24 @@
 // internal/app/assets/assets.go
 package assets
 
-import "embed"
+import (
+    "embed"
+    "io/fs"
+)
 
-//go:embed all:*.schema.json all:builtin
-var FS embed.FS   // 根就是仓库的 schema/ 目录
+//go:embed all:schema
+var embedded embed.FS
+
+// FS 的根是仓库的 schema/ 目录；复制进本包的 schema/ 资产由构建前的资产同步步骤生成。
+var FS = mustSchemaFS()
+
+func mustSchemaFS() fs.FS {
+    f, err := fs.Sub(embedded, "schema")
+    if err != nil {
+        panic(err)
+    }
+    return f
+}
 
 // internal/app/app.go
 package app
@@ -56,7 +70,7 @@ func (a *App) Close(ctx context.Context) error
 
 ## 5. 行为
 1. `Open` 调 `engine.New(engine.Deps{Store, Blobs, Clock, Secrets, Assets: assets.FS, Models, Pools, Instance, Logger})`；内核组装失败原样返回错误。
-2. `assets.FS` 用 `go:embed` 嵌入仓库 `schema/` 目录下所有的 `*.schema.json` 和 `builtin/`（不含 `examples/`：那是测试用的样例，不进程序）。嵌入在编译时完成，和 `schema/builtin/messages` 的嵌入互不相干。
+2. `internal/app/assets/schema/` 是构建前从仓库 `schema/` 同步的嵌入副本：包含根下全部 `*.schema.json` 和 `builtin/`（不含 `examples/`）。`assets.FS` 用 `fs.Sub` 把 `schema/` 子目录作为根交给内核；`assets_test.go` 逐项核对副本和仓库源一致，并确认没有 `examples/`。同步步骤不得修改源 `schema/` 或生成 `gen/`。嵌入在编译时完成，和 `schema/builtin/messages` 的嵌入互不相干。
 3. 演示模式（`--fake-llm`）由 `engine.ModelConfig.Demo` 表达，本叶子不做别的处理。
 
 ## 6. 不变量
@@ -71,10 +85,10 @@ func (a *App) Close(ctx context.Context) error
 2. 嵌入的资产里有全部 `*.schema.json` 和 `builtin/` 的四个目录，没有 `examples/`
 
 ### 实施卡
-- 要建 / 要改的文件：`internal/app/app.go`、`internal/app/app_test.go`、`internal/app/assets/assets.go`、`internal/app/assets/assets_test.go`
+- 要建 / 要改的文件：`internal/app/app.go`、`internal/app/app_test.go`、`internal/app/assets/assets.go`、`internal/app/assets/assets_test.go`、`internal/app/assets/schema/`
 - 不许碰的文件：`schema/`、`gen/`、`engine/`、`internal/api/`、`internal/sse/`、其他包的实现文件
 - 测试用例：
-  - `B0600-T1 打开与资产`：`Open` 成功；`Engine().Registry().Snapshot()` 里有 13 个内置节点定义；`Assets()` 能读到每个 `*.schema.json`，读不到 `examples/` 下的任何文件
+  - `B0600-T1 打开与资产`：`Open` 成功；`Engine().Registry().Snapshot()` 里有 13 个内置节点定义；`Assets()` 能读到每个 `*.schema.json`，读不到 `examples/` 下的任何文件，并逐项确认 `internal/app/assets/schema/` 与仓库 `schema/` 源一致
   - `B0600-T2 内核组装失败`：`Options` 缺必填项（如 `Instance` 为空）时 `Open` 返回错误，错误里写明缺的是哪一项
 - 允许使用的依赖：标准库 + `G.10` 已登记依赖
 - 禁止事项：`G.02.05` 全部
@@ -84,3 +98,4 @@ func (a *App) Close(ctx context.Context) error
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-05 | 新建：产品层入口。`internal/app/app.go`（B.06-R3）原来没有实施叶子；内核需要的内置资产 `fs.FS`（K408）要有人嵌入 | `P.09` K411 |
+| 2026-12-06 | R21/Q46：`go:embed` 改为嵌入 `internal/app/assets/schema/` 的同步副本，`assets.FS` 用 `fs.Sub` 返回 schema 根；白名单增加该目录，T1 增加副本与源一致性检查 | `P.09` K424 |
