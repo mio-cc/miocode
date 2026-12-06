@@ -87,7 +87,7 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 3. `useEffect([stores])`：`engine.bind(stores ? { stores, ops: opsFor(stores.graph) } : null)`。
 4. 主画布另外：`workspaces.current()?.onDispose(() => engine.dropDoc(graphId))` 为每个绑定过的文档登记一次（`W.01-R16`）。
 5. 把 `engine.cmd` 和事件放进 `CanvasProvider` 的 Context（只放命令对象和订阅函数，不放 DOM）。
-6. 订阅引擎事件并转发：`nav.enter` → `useNav().enterLayer(containerId)`；`nav.leave` → `leaveTo(to)`；`node.action`：`approve` / `deny` → `session.actions.resolveApproval(approvalId, {outcome})`（`approvalId` 取 run `live.stateOf(nodeId).approvalId`），`rerun` → 弹确认后 `run.actions.fork(...)`（`U.19.05` 第 4 步），`details` → `ui.actions.setRs(true, 'mon')` 并把节点交给监控页定位（`W.07.05` 用 `useCanvasEvent` 订阅同一事件）；其余事件由各面板自己订阅。
+6. 订阅引擎事件并转发：`nav.enter` → `useNav().enterLayer(containerId)`；`nav.leave` → `leaveTo(to)`；`node.action`：`approve` / `deny` → `session.actions.resolveApproval(approvalId, {outcome})`（`approvalId` 取 run `live.stateOf(nodeId).approvalId`）；`rerun` 只转发事件，由面板负责确认和 `run.actions.fork(...)`；`details` → 由监控页（`W.07.05`）订阅后打开监控页并定位；本叶不实现 rerun 确认框、fork 调用或详情界面；其余事件由各面板自己订阅。
 
 ### 6.2 构造
 1. 校验 `root` 是空的 `div`；不是 → 开发模式抛错。
@@ -124,7 +124,7 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 `destroy()`：取消待办帧 → 按创建的逆序调用模块 `dispose` → 退订全部 store → 清空 `emitter` → 断开 `ResizeObserver` → 清空根元素的子节点和类名。第二次调用什么也不做。之后调用 `cmd.*` → 开发模式抛错，生产模式忽略。
 
 ### 6.8 `CanvasOverlays.tsx`
-- `popover.select`：在 `anchor` 处打开 `W.08.04` 的 Popover 下拉；`options` 是字符串 `'connection' | 'model' | 'rolecard'` 时从 store 取选项：模型来自目录 store 的 `models`；连接来自 `hubStore.connections`（按参数声明的连接类型过滤）、角色卡来自 `hubStore.rolecards`（`W.03` §4.6；打开下拉时 `hub.load(…)`，`P.09` K143）；连接下拉最后一项总是"新建连接…"（`U.10.07-R5`），选中后 `ui.openCenter('connections', 'new:' + 连接类型)` 并记下 `hub.lastCreatedConnection.seq`，之后看到 `seq` 增加且类型相同就 `pick(id)`（就地创建并选中，`C.16` §8 验收 2、`W.09.04` §6.12，K144）；选中调 `pick(v)`，关闭调 `close()`。
+- `popover.select`：在 `anchor` 处打开 `W.08.04` 的 Popover 下拉；`options` 是字符串 `'connection' | 'model' | 'rolecard'` 时从 store 取选项：模型来自目录 store 的 `models`；连接来自 `hubStore.connections`（按参数声明的连接类型过滤）、角色卡来自 `hubStore.rolecards`（`W.03` §4.6；打开下拉时 `hub.load(…)`，`P.09` K143）；连接选项只列已有连接，不在本叶添加“新建连接…”末项，创建入口由 `W.09.04` 负责；选中调 `pick(v)`，关闭调 `close()`。
 - `hovercard.open` / `close`：AI 角标卡显示理由、时间、操作者、"撤销"按钮；"撤销"调 `ops.revertOp(origin.opId)`，结果为 `done` 时 `cmd.locate(touched[0])`（`U.13.03-R3`、`R6`）。
 - 这两个浮层的打开与关闭本身就是 React 提交，它们只在用户点击、悬停停留 400ms 后发生，不在热路径上。
 
