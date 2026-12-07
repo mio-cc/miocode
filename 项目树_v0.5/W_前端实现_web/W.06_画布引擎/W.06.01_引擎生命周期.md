@@ -32,7 +32,7 @@
 // web/src/canvas/Canvas.tsx
 export type CanvasProps = {
   kind?: CanvasKind;                 // 缺省 'main'
-  stores?: CanvasStores | null;      // 缺省用 useCanvasStores()（主画布）；回放页、子图库预览自己传
+  stores?: CanvasStores | null;      // 缺省读取 CanvasStoresContext；没有 Provider 时为 null；显式 null 也不绑定
   className?: string;
 };
 export function Canvas(p: CanvasProps): JSX.Element;            // 只渲染 <div className="hx-canvas …" ref>，之后不再因 store 变化重渲染
@@ -70,7 +70,7 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 ```
 
 ### 4.3 依赖
-`W.06` §4.2–§4.4 的全部类型；`W.03` §4.2 的 `useCanvasStores`、`useAppStores`、`CanvasStores`；`W.03.03` 的 `UiStoreApi`、`selectionOf`、`canvasReadonly`；`W.03.05` 的 `WorkspaceManager.current().onDispose`；`W.05` 的 `opsFor`、`OpsApi`；`W.02.01` 的 `useNav`；`W.02.03` 的 `themeController`；`W.02.04` 的 `keys`；`W.04.01` 的 `newUlid`（经 `@/lib/protocol`）；`W.10` 的 `t`；`W.08.04` 的 `Popover`（只在 `CanvasOverlays.tsx`）。
+`W.06` §4.2–§4.4 的全部类型；`W.03` §4.2 的 `useCanvasStores`、`useAppStores`、`CanvasStores`；`W.03.03` 的 `UiStoreApi`、`selectionOf`、`canvasReadonly`、`ZOOM_MIN`、`ZOOM_MAX`；`W.03.05` 的 `WorkspaceManager.current().onDispose`；`W.05` 的 `opsFor`、`OpsApi`；`W.02.01` 的 `useNav`；`W.02.03` 的 `themeController`；`W.02.04` 的 `keys`；`W.04.01` 的 `newUlid`（经 `@/lib/protocol`）；`W.10` 的 `t`；`W.08.04` 的 `Popover`（只在 `CanvasOverlays.tsx`）。`canvas/core` 对 state 只允许导入 `canvasReadonly`、`ZOOM_MIN`、`ZOOM_MAX` 等无副作用纯值，不导入 hook 或 store 实例（K433）。
 
 ### 4.4 模块工厂注入
 `CanvasEngine` 的第三个可选参数 `modules?: Partial<ModuleFactories>` 是各叶子模块工厂的唯一注入点。W.06.01 按 W.06 §6.1 顺序调用已注入的工厂；未注入的模块在 `EngineCtx` 上保持缺省/空操作，所有调用点先判断模块存在。后续叶子沿用同一注入接口，不在 W.06.01 中实现其他叶子的功能。
@@ -84,7 +84,7 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 ### 6.1 `Canvas.tsx` 的挂载
 1. 渲染 `<div className="hx-canvas" ref={root} />`，之后组件不订阅任何会导致重渲染的 store 字段（`W.01-R9`）；`kind`、`stores` 变化时组件会重渲染，但只在 effect 里调 `engine.bind`。
 2. `useEffect([])`：`engine = new CanvasEngine(root, deps)`；deps 来自 `useAppStores()`（`ui`、`catalog`）、`adaptKeys(keys)`（只有 `kind='main'`）、`adaptTheme(themeController)`、`t`、`newUlid`。返回的清理函数调 `engine.destroy()`。React StrictMode 下这一对会执行两次，第二次构造必须得到和第一次一样的结果（W0601-T2）。
-3. `useEffect([stores])`：`engine.bind(stores ? { stores, ops: opsFor(stores.graph) } : null)`。
+3. `useEffect([stores])`：`stores === undefined` 时读取同源 `CanvasStoresContext`；没有 Provider 时按 `null` 处理。显式传入 `null` 也表示不绑定。得到 stores 后调 `engine.bind(stores ? { stores, ops: opsFor(stores.graph) } : null)`；回放页、子图库预览通过显式传入自己的 stores 隔离主画布。
 4. 主画布另外：`workspaces.current()?.onDispose(() => engine.dropDoc(graphId))` 为每个绑定过的文档登记一次（`W.01-R16`）。
 5. 把 `engine.cmd` 和事件放进 `CanvasProvider` 的 Context（只放命令对象和订阅函数，不放 DOM）。
 6. 订阅引擎事件并转发：`nav.enter` → `useNav().enterLayer(containerId)`；`nav.leave` → `leaveTo(to)`；`node.action`：`approve` / `deny` → `session.actions.resolveApproval(approvalId, {outcome})`（`approvalId` 取 run `live.stateOf(nodeId).approvalId`）；`rerun` 只转发事件，由面板负责确认和 `run.actions.fork(...)`；`details` → 由监控页（`W.07.05`）订阅后打开监控页并定位；本叶不实现 rerun 确认框、fork 调用或详情界面；其余事件由各面板自己订阅。
@@ -112,7 +112,7 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 ### 6.5 帧调度
 - 任何模块要写 DOM 时 `frame.request(phase, task)`；调度器在第一次 `request` 时申请一次 `rAF`，帧内按 `PHASES` 顺序清空各阶段集合；某阶段执行中又 `request` 了更早的阶段 → 放到下一帧；同阶段或更晚的阶段 → 本帧内执行。
 - `flushNow()`：测试和 `pointerup` 收尾用，同步执行当前所有待办（不再申请 `rAF`）。
-- 性能构建（`__HX_PERF__`，`W.11` §4.2）里，每执行一个非空阶段，前后各调一次 `performance.mark('hx:frame:<phase>:s')` / `'…:e'`，一帧结束时 `performance.mark('hx:frame:end')`；用 `if (__HX_PERF__)` 包住，生产构建里整段去掉（`W.11` §6.2，`P.09` K168）。这是全局编译期常量和浏览器内置 API，不是 import，不违反 `W.01-R6`。
+- 性能构建（`__HX_PERF__`，`W.11` §4.2）里，每执行一个非空阶段，前后各调一次 `performance.mark('hx:frame:<phase>:s')` / `'…:e'`，一帧结束时 `performance.mark('hx:frame:end')`；用 `if (__HX_PERF__)` 包住，生产构建里整段去掉（`W.11` §6.2，`P.09` K168）。`__HX_PERF__` 由 `web/vite.config.ts` 的 `perf` mode 定义，`web/src/env.d.ts` 声明；这是全局编译期常量和浏览器内置 API，不是 import，不违反 `W.01-R6`。每个非空阶段的起止标记和帧结束标记由 `frame.ts` 负责，`frame.test.ts` 验证阶段名、顺序和空闲帧不产生标记。
 - 页面不可见（`document.hidden`）时照常接受 `request`，但只在可见后执行一次合并后的帧（浏览器本来就暂停 `rAF`；本文保证可见后第一帧补齐）。
 
 ### 6.6 graph `change` 转成 `SceneChange`
@@ -125,8 +125,7 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 
 ### 6.8 `CanvasOverlays.tsx`
 - `popover.select`：在 `anchor` 处打开 `W.08.04` 的 Popover 下拉；`options` 是字符串 `'connection' | 'model' | 'rolecard'` 时从 store 取选项：模型来自目录 store 的 `models`；连接来自 `hubStore.connections`（按参数声明的连接类型过滤）、角色卡来自 `hubStore.rolecards`（`W.03` §4.6；打开下拉时 `hub.load(…)`，`P.09` K143）；连接选项只列已有连接，不在本叶添加“新建连接…”末项，创建入口由 `W.09.04` 负责；选中调 `pick(v)`，关闭调 `close()`。
-- `hovercard.open` / `close`：AI 角标卡显示理由、时间、操作者、"撤销"按钮；"撤销"调 `ops.revertOp(origin.opId)`，结果为 `done` 时 `cmd.locate(touched[0])`（`U.13.03-R3`、`R6`）。
-- 这两个浮层的打开与关闭本身就是 React 提交，它们只在用户点击、悬停停留 400ms 后发生，不在热路径上。
+- `hovercard.open` / `close`：AI 角标卡显示理由、时间、操作者、"撤销"按钮；理由和操作者取当前图 `NodeRec.origin.reason`、`NodeRec.origin.actor`。时间用 `origin.op_id` 在当前 graph store 的 history 中查 `op.ts`，找不到记录则隐藏时间，不额外发请求。"撤销"调 `ops.revertOp(origin.op_id)`；返回 `HistoryOutcome.status === 'done'` 时，用 `touched[0]` 调 `cmd.locate`，没有 touched 项则不定位。文案键为 `canvas.hovercard.reason`、`canvas.hovercard.time`、`canvas.hovercard.actor`，撤销按钮复用 `common.undo`。只在 `hovercard.open` 的悬停 400ms 提交 React 浮层，不进入画布热路径（K433）。
 
 ## 7. 不变量
 - 一个 `Canvas` 组件实例对应一个 `CanvasEngine`；`bind` 不会创建第二个引擎。
@@ -156,7 +155,7 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 6. 双击容器节点：地址栏 `scope` 变为该节点（经 `nav.enter` → `enterLayer`），画布进入那一层。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/Canvas.tsx`、`web/src/canvas/CanvasOverlays.tsx`、`web/src/canvas/adapters.ts`、`web/src/canvas/Canvas.test.tsx`、`web/src/canvas/core/engine.ts`、`web/src/canvas/core/engine.test.ts`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/frame.ts`、`web/src/canvas/core/frame.test.ts`、`web/src/canvas/core/emitter.ts`、`web/src/canvas/core/emitter.test.ts`、`web/src/canvas/core/scene.ts`、`web/src/canvas/core/scene.test.ts`、`web/src/canvas/core/scene.css`、`web/src/lib/i18n/zh.ts`
+- 要建 / 要改的文件：`web/src/canvas/Canvas.tsx`、`web/src/canvas/CanvasOverlays.tsx`、`web/src/canvas/adapters.ts`、`web/src/canvas/Canvas.test.tsx`、`web/src/canvas/core/engine.ts`、`web/src/canvas/core/engine.test.ts`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/frame.ts`、`web/src/canvas/core/frame.test.ts`、`web/src/canvas/core/emitter.ts`、`web/src/canvas/core/emitter.test.ts`、`web/src/canvas/core/scene.ts`、`web/src/canvas/core/scene.test.ts`、`web/src/canvas/core/scene.css`、`web/src/lib/i18n/zh.ts`、`web/src/env.d.ts`、`web/vite.config.ts`
   - 说明：types.ts 放 `W.06` §4.2–§4.4 的全部类型；scene.css 是骨架层次和 --hx-z-canvas 层级。`web/src/lib/i18n/zh.ts` 只允许新增 `canvas.aria.root`、`canvas.aria.roledesc` 两个键，值均为“画布”。还没实现的模块，在 engine.test.ts 里用 `W.06` §4.4 形状的空实现占位，不进产品代码。
 - 不许碰的文件：`web/src/canvas/core/view/`、`web/src/canvas/core/render/`、`web/src/canvas/core/interact/`、`web/src/canvas/core/geom/`、`web/src/canvas/core/layout/`、`web/src/canvas/core/minimap/`、`web/src/canvas/core/nest/`、`web/src/canvas/core/ghost/`、`web/src/canvas/core/runBridge.ts`（这些是其他叶子的文件，本叶子只调用它们的工厂）、`web/src/state/`、`web/src/ops/`、`web/src/lib/`、`web/src/shell/`、`web/src/panels/`
 - 函数签名：见 §4 与 `W.06` §4.2–§4.4。
@@ -173,6 +172,8 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
   - `W0601-T10 错误隔离`：某阶段任务抛错 → 同帧其他任务照常执行、`console.error` 1 次、下一帧 `full` 同步；连续 3 帧抛错 → `is-broken`
   - `W0601-T11 事件转发`：引擎发 `nav.enter` → `enterLayer` 被调用一次；`node.action{approve}` → `resolveApproval` 收到 `live` 里的 `approvalId`
   - `W0601-T12 只读`：`kind='library'`、`ops=null`、`ui.net='reconnecting'` 三种情况 `ctx.readonly()` 为 true
+  - `W0601-T14 React 接口清理`：主画布卸载后命令回到 null、事件退订、显式 stores 原样绑定、浮层收到同一 engine
+  - `W0601-T15 帧性能标记`：`__HX_PERF__` 为 true 时每个非空阶段有成对 start/end mark 和帧结束 mark，空阶段无 mark；标记顺序与 `PHASES` 一致；false 时不产生任何标记
 - 在其他叶子跑的测试用例（不算本叶子的完成条件）：
   - `W0601-T13 端到端`：第 ⑫ 片 `W.12`（`web/tests/e2e/canvas-lifecycle.spec.ts`，§10 验收 4、5、6，Playwright，`anydoor --fake-llm`，示例图 `graph_loop.json`）
 - 允许使用的依赖：`react`、`react-dom`（只在 `Canvas.tsx`、`CanvasOverlays.tsx`）；`canvas/core/` 无运行时依赖；测试用 `vitest`、`jsdom`。
@@ -187,4 +188,5 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 | 2026-12-05 | 第 ⑪a 片 `m1-canvas-core` 复查（K291），状态改为"已审"：实施卡按 R24 重写白名单行（逐个写出 engine、frame、emitter、scene 的测试文件；原来的"对应的 `*.test.ts`"relay 读不出来）；`W0601-T13` 端到端移入第 ⑫ 片 `W.12`；§6.3 写明 M1 不建 ghost 模块、不订阅 model（K290）。接口、行为不变。领取排在第 ⑩c 片 `W.05` 之后（`types.ts` 依赖 `@/ops/types`） | `P.09` K290、K291 |
 | 2026-12-06 | Q41/K420：按 G.04.06 将骨架类名统一为 `hx-world__ui`、`hx-canvas__ui`；白名单增加 `web/src/lib/i18n/zh.ts`，只允许新增 `canvas.aria.root`、`canvas.aria.roledesc` 两个“画布”键，修复 W.06.02/W.06.07/W.06.13 的引用 | `P.09` K420；沟通.md Q41 |
 | 2026-12-06 | Q43/K421：`CanvasEngine` 增加可选 `modules?: Partial<ModuleFactories>`；按 §6.1 顺序组装已注入模块，缺失模块保持空操作并判空，测试用空实现覆盖组装与销毁 | `P.09` K421；沟通.md Q43 |
-| 2026-11-23 | §6.5 加性能构建里的帧阶段标记 | 第 10 棒写 `W.11`；`P.09` K168 |
+| 2026-12-07 | K433：补齐 React 接口缺口的测试验收；stores 缺省读取同源 Context；允许 core 导入 state 纯值；明确 mountSlot 只路由到已注入模块；补 hovercard 的 origin/history/revert/locate 语义；补 `frame.ts` 性能 mark、`env.d.ts`/Vite perf 白名单与 W0601-T14/T15 | `P.09` K433；沟通.md Q59、Q60；m1-canvas-core 交叉评审 |
+| 2026-11-23 | §6.5 加性能构建里的帧阶段标记 | 第 10 棒写 `W.11`；`P.09` K168

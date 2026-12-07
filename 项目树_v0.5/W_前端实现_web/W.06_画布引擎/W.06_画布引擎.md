@@ -137,7 +137,7 @@ export type EngineCommands = {                              // 引擎命令（P.
   locate(t: { scope: Scope; nodes: readonly Ulid[] }): void;                      // W.06.13：撤销后定位、监控页步骤、"看这里"
   highlight(ids: readonly Ulid[], kind: 'look' | 'model'): void;                  // W.06.13；U.10.05 §2
   peek(nodeId: Ulid): void;  closePeek(): void;                                   // W.06.13
-  mountSlot(kind: 'minimap' | 'nestCard', host: HTMLElement): () => void;         // W.06.12、W.06.13：React 外框提供挂载点
+  mountSlot(kind: 'minimap' | 'nestCard', host: HTMLElement): () => void;         // W.06.12、W.06.13：React 外框提供挂载点；只路由到已注入的 minimap/nest 模块，未注入时返回空解除函数，不在 host 创建临时子元素
   exec(id: CanvasShortcutId, o?: { at?: Pt; target?: HitTarget }): Promise<boolean>;   // W.06.09：停靠栏、右键菜单、命令面板执行与快捷键相同的动作（K104）
 };
 ```
@@ -374,3 +374,4 @@ URL 变化 → 工作区 `setLocation` → view `enterScope(scope)` → 引擎�
 | 2026-11-23 | R8 与 §4.2 `EngineDeps.t` 注释：允许 `common.` 键，预检的 `textKey` 原样传入 | 第 10 棒写 `W.10`；`P.09` K159 |
 | 2026-12-06 | K420：按 G.04.06 将 DOM 骨架的 `hx-world-ui`、`hx-canvas-ui` 统一为 `hx-world__ui`、`hx-canvas__ui`；相关交互文档同步引用 | `P.09` K420；W.06.01 Q41 |
 | 2026-12-06 | K421：`CanvasEngine` 增加可选 `modules?: Partial<ModuleFactories>` 注入点，未提供的模块在 `EngineCtx` 上缺省并按空操作处理；W.06.01 测试注入空实现，后续叶子沿用该接口 | `P.09` K421；W.06.01 Q43 |
+| 2026-12-07 | K433：明确 `cmd.mountSlot` 只调用已注入 minimap/nest 模块，未注入模块返回空解除函数，不在 React host 创建临时子元素；W.06.01 按此完成边界实现 | `P.09` K433；W.01-R10；沟通.md Q59 |

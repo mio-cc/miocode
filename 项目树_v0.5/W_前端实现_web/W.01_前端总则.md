@@ -79,7 +79,7 @@ web/tests/  kit/  lint/  e2e/  visual/  bench/   W.12（kit、lint、e2e、visua
 | 编号 | 规则 |
 |---|---|
 | W.01-R5 | 依赖方向只能向下：`routes` → `shell` / `pages` → `panels` → `components/ui`；`panels`、`pages`、`canvas/Canvas.tsx` 可以用 `state`、`ops`、`lib`；`state` 只依赖 `lib`；`lib/protocol` 不依赖 `state` 以外的任何前端目录 |
-| W.01-R6 | `canvas/core` 只能 import：`@/lib/protocol` 导出的类型和常量（不直接引用 `generated/`，`W.04.04-R1`）、`state` 导出的 store **类型**（不是 hook）、`@/ops/types` 导出的类型（`OpsApi`、`DispatchResult`、`Precheck`、`Gesture`）。文案函数 `t`、`newUlid`、图标、快捷键、主题都由 `Canvas.tsx` 经 `EngineDeps` 注入（`W.06` §4.2，`P.09` K98）。store 实例和 `OpsApi` 由 `Canvas.tsx` 在构造引擎时传入（`opsFor(graph)`，`W.05` §4.2） |
+| W.01-R6 | `canvas/core` 只能 import：`@/lib/protocol` 导出的类型和常量（不直接引用 `generated/`，`W.04.04-R1`）、`state` 导出的 store **类型**（不是 hook），以及与画布核心无副作用的纯导出 `canvasReadonly`、`ZOOM_MIN`、`ZOOM_MAX`；`@/ops/types` 导出的类型（`OpsApi`、`DispatchResult`、`Precheck`、`Gesture`）。禁止 import state hook 或 store 实例。文案函数 `t`、`newUlid`、图标、快捷键、主题都由 `Canvas.tsx` 经 `EngineDeps` 注入（`W.06` §4.2，`P.09` K98）。store 实例和 `OpsApi` 由 `Canvas.tsx` 在构造引擎时传入（`opsFor(graph)`，`W.05` §4.2） |
 | W.01-R7 | `components/ui` 不依赖 `state`、`ops`、`lib/protocol`：它只是带样式的控件，数据和回调都从 props 进来。它只能 import `react`、`react-dom`、`@floating-ui/dom`（只在 `overlay/position.ts`）、`@/lib/i18n`、`@/styles/icons` 和自己目录里的文件；需要外壳的能力（浮层按键压栈、减少动效、浮层容器）由 `W.02` 经界面环境 `UiEnv` 注入（`W.08` §4.3，`P.09` K121）。目录外只从 `@/components/ui` 导入 |
 | W.01-R8 | 不建 `utils/`、`common/`、`helpers/`（`G.03-R7`）；被三个以上目录用到的纯函数，按用途在 `lib/` 下新建目录，并在 W 树登记 |
 
@@ -182,3 +182,4 @@ demo v0.5.11 是界面参考实现（`sj/demo_v0.5/画布_demo_v0.5.html`，模�
 | 2026-11-23 | R4 全局样式补 `themes.css`；R16 与 R17 对齐（后台工作区本来就不连 SSE） | W 全枝复查；`P.09` K185 |
 | 2026-11-23 | §3.6 补 demo 实际打包、但对照表里漏掉的模块：`20_icons.js`、`21_defs.js`、`30_embed.js` 与早期样式文件 | W 全枝复查；`P.09` K182 |
 | 2026-11-26 | 状态改为"已审" | M1 第 ⑧ 片 `m1-web-base` 复查（`P.09` K300） |
+| 2026-12-07 | K433：`canvas/core` 允许额外 import state 导出的无副作用纯值 `canvasReadonly`、`ZOOM_MIN`、`ZOOM_MAX`，仍禁止 hook 和 store 实例；`mountSlot` 仅把 React 外框提供的 host 转交已注入 minimap/nest 能力，目标模块未注入时返回空解除函数，不在 host 创建临时子元素 | `P.09` K433；沟通.md Q59、Q60；W.06.01 评审复核 |
