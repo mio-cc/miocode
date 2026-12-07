@@ -3371,8 +3371,19 @@
     "type": "实",
     "src": "引12",
     "lvl": 2,
-    "children": [],
-    "path": "W_前端实现_web/W.12_前端测试.md"
+    "children": [
+     {
+      "id": "W.12.01",
+      "name": "ESLint 测试资源降峰修复",
+      "desc": "串行编排会启动 ESLint 的测试，保持断言与编号不变",
+      "type": "实",
+      "src": "K440",
+      "lvl": 3,
+      "children": [],
+      "path": "W_前端实现_web/W.12_前端测试/W.12.01_ESLint_测试资源降峰修复.md"
+     }
+    ],
+    "path": "W_前端实现_web/W.12_前端测试/W.12_前端测试.md"
    }
   ],
   "path": "W_前端实现_web/W_前端实现_web.md"
