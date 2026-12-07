@@ -2478,6 +2478,16 @@
       "lvl": 3,
       "children": [],
       "path": "B_后端服务/B.04_API_资源/B.04.15_接口结构.md"
+     },
+     {
+      "id": "B.04.16",
+      "name": "图恢复 HTTP 接线修复",
+      "desc": "/graphs/{id}/restore 路由、handler、B0401-T6 HTTP 断言",
+      "type": "实",
+      "src": "K438",
+      "lvl": 3,
+      "children": [],
+      "path": "B_后端服务/B.04_API_资源/B.04.16_graphs_restore_http.md"
      }
     ],
     "path": "B_后端服务/B.04_API_资源/B.04_API_资源.md"

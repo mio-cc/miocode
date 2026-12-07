@@ -5,7 +5,7 @@
 | 编号 | B.04 |
 | 类型 | 实施 |
 | 上级 | B 后端服务 |
-| 下级 | B.04.01 graphs 图、B.04.02 ops 操作提交、B.04.03 runs 运行、B.04.04 approvals 审批、B.04.05 mandates 授权书、B.04.06 defs 节点库、B.04.07 models 模型与提供方、B.04.08 tools 与 MCP、B.04.09 sessions 与 messages 会话、B.04.10 settings 设置、B.04.11 audit 审计、B.04.12 extensions 扩展包、B.04.13 templates 模板、B.04.14 health 与诊断、B.04.15 接口结构 |
+| 下级 | B.04.01 graphs 图、B.04.02 ops 操作提交、B.04.03 runs 运行、B.04.04 approvals 审批、B.04.05 mandates 授权书、B.04.06 defs 节点库、B.04.07 models 模型与提供方、B.04.08 tools 与 MCP、B.04.09 sessions 与 messages 会话、B.04.10 settings 设置、B.04.11 audit 审计、B.04.12 extensions 扩展包、B.04.13 templates 模板、B.04.14 health 与诊断、B.04.15 接口结构、B.04.16 图恢复 HTTP 接线修复 |
 | 状态 | 草稿 |
 | 素材 | 引09 |
 | 最后修改 | 2026-11-25 |
