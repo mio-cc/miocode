@@ -36,13 +36,14 @@ POST /api/v1/graphs/{id}/restore
 - 路由按现有 `/graphs/{id}` API 的鉴权和 Origin 规则注册。
 - handler 取 `id`，调用 `s.app.Graphs().Restore(ctx, id)`；成功只写 204。
 - `GraphService.Restore` 的错误链由现有 `writeError` 处理；不存在图返回 404。
-- 软删除图恢复后，列表再次包含该图，读取保留原内容和标题；重复恢复仍返回 204。
+- 删除图后，GET 仍返回图元数据和文档（`E.07.01` §5 的 `Meta` 可读语义）；列表隐藏已删除图。
+- 恢复后，GET 和列表重新返回该图；重复恢复仍返回 204。
 
 ## 5. 验收标准
 
 1. `POST /graphs/{id}/restore` 成功返回 204 且无响应体。
 2. 不存在图返回 404，错误码为 `not_found`。
-3. 删除图后读取返回 404，调用 restore 后读取和列表恢复；重复 restore 幂等。
+3. 删除图后 GET 仍返回图元数据、列表隐藏该图；调用 restore 后读取和列表恢复；重复 restore 幂等 204。
 4. 不改其他 Graph API 的现有成功/失败行为。
 
 ### 实施卡
@@ -51,7 +52,7 @@ POST /api/v1/graphs/{id}/restore
 - 说明：`routes.go` 只许追加本叶子的 restore 路由；`graphs.go` 只许新增 restore handler 和更新本叶注释；`graphs_test.go` 只许新增本叶测试断言。`App.Graphs()`、`GraphService.Restore`、`GraphRepo.Restore` 和 E.07.07 的存储实现是只读前置。
 - 不许碰的文件：`schema/`、`gen/`、`engine/`、`internal/app/`、`internal/api/server.go`、`tools/relay/`、`tools/ci/`、`tools/build/`
 - 测试用例（用 `t.Run("B0416-Tn 名称", …)` 起名）：
-  - `B0416-T1 restore 路由成功`：真实 memstore App + HTTP Server；新建图、删除后读取 404、POST restore 返回 204 且无响应体、读取和列表重新出现、重复 restore 仍 204。
+  - `B0416-T1 restore 路由成功`：真实 memstore App + HTTP Server；新建图、删除后 GET 保留元数据且列表隐藏、POST restore 返回 204 且无响应体、读取和列表重新出现、重复 restore 仍 204。
   - `B0416-T2 restore 不存在图`：POST 不存在的图返回 404 `not_found`。
 - 允许使用的依赖：标准库 + 已登记仓库依赖。
 - 完成标志：`go run ./tools/relay check B.04.16` ①–⑦ 通过；独立验证和交叉评审通过。
