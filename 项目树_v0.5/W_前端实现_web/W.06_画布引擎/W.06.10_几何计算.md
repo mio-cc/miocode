@@ -215,7 +215,7 @@ collapsed：h = head
   - `W0610-T5 容器端口`：子图里两个入口（`port_name` 缺省）→ 输入 `in`、`in_2`；一个摘要 → 输出含 `summary`
   - `W0610-T6 推断类型`：`portTypes` 给出 `n1.result = 列表[方案@1]` → `PortSlot.type` 为它、`cat='list'`；换成新 Map 引用 → 重算
   - `W0610-T7 控件`：5 个常用参数只取 4 个；被提升的参数不在控件里；`show_if` 为假的不在；`bind` 端口有连线 → `boundFrom` 为源节点
-  - `W0610-T8 show_if`：读 `schema/examples/show_if_vectors.json`（与 `W0703-T2` 同一份，`P.09` K119）：`kind == '提示词'`、`a && !b`、`n == 3`、`x || y` 各一组；`f(x)` 这类不认识的 → true
+  - `W0610-T8 show_if`：在测试中直接内联四组表达式 `kind == '提示词'`、`a && !b`、`n == 3`、`x || y`，另测 `f(x)` 这类不认识的表达式 → true；不新建或读取不存在的共享 `show_if_vectors.json`（K445）。
   - `W0610-T9 sig`：只改显示名 → 同一个 `shape` 引用；加一个提升参数 → `sig` 变化；`setFoot` → `h` 加 26、`sig` 不变
   - `W0610-T10 portPos`：标准节点第 3 个输入的 `y = pos.y + 38 + 6 + 2×24 + 12`；折叠时 `y = pos.y + 19`；不存在的端口 → null
   - `W0610-T11 贝塞尔`：`dx=400` → 偏移 180；`dx=60` → 48；`dx=−100` → 120；`mid` 与公式一致
@@ -224,7 +224,7 @@ collapsed：h = head
   - `W0610-T14 nearestPort`：半径内两个候选取最近；都在半径外 → null
   - `W0610-T15 forModel`：`ghostGraph` 里的 `tmp:1` 节点 → 形状和端口位置正确；不读 `ctx.live`
   - `W0610-T16 不读 DOM`：`geom/` 源码里没有 `document`、`window`、`getBoundingClientRect`（lint 规则）
-  - `W0610-T17 参数展开`：`schema_expand_vectors.json` 每条的常用参数、动态端口与后端一致；提示词变量端口去重（`C.03.02` §5、`C.03.05` §8 验收 2、4）
+  - `W0610-T17 参数展开`：读取既有 `schema/examples/schema_expand_vectors.json`，对每条向量的常用参数、动态端口和提示词变量端口去重做纯函数映射断言；工具 `schema_from` 的运行期 `ToolDef.schema` 来源不在本叶猜测或新增，生产期接线由目录/工具契约提供（K445）。
 - 允许使用的依赖：无运行时依赖；测试用 `vitest`。
 - 禁止事项：`G.02.05` 全部（特别是 R1、R2、R9、R23）；另：不在代码里写布局常数的数值（只从 `LAYOUT` 取）；不按节点类型名写分支（紧凑宽度、容器端口都按数据判断）；不在本模块里判断端口兼容。
 - 完成标志：`G.14` 全部条件；§10 六条验收通过；`layout_vectors.json` 被 Go 一侧的测试引用（由 `E.17.02` 的实施任务完成，本叶子只提供文件）。
@@ -234,4 +234,4 @@ collapsed：h = head
 |---|---|---|
 | 2026-11-23 | `W0610-T8` 改为读共用用例 `schema/examples/show_if_vectors.json`（属性页 `W.07.03` 另有一份 `evalShowIf` 实现，两边跑同一组用例） | 第 8 棒；`P.09` K119 |
 | 2026-11-23 | §6.2 第 3 步：只有 `ref` 的子图引用的端口签名改为读目录 store 的 `libSigs`（原临时做法保留为加载前的过渡） | 第 9 棒写 `W.09.02`；`P.09` K104 收尾、K145 |
-| 2026-11-23 | 控件名按 `C.03.02` §4 统一并查 `WIDGET_MAP`；补 `W0610-T17` | `P.09` K211、K212 |
+| 2026-12-08 | K445：任务卡引用的共享 `show_if_vectors.json` 不存在，且 `schema_from` 运行期 ToolDef.schema 没有在本叶接口中暴露；T8/T17 改为内联 show_if 场景和已有 `schema_expand_vectors.json` 纯函数映射，协议数据值按 lint 例外处理 | `P.09` K445/Q84；前端实施复查 |

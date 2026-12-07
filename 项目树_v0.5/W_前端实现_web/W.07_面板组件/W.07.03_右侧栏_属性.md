@@ -189,12 +189,12 @@ countTokens(text: string, model?: string): Promise<number>;   // POST /models/co
 8. 断开服务 3 秒以上：所有控件置灰、提示框写"已断开，恢复后可以编辑"；恢复后可以编辑（`U.14.05`）。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/panels/inspector/RightSidebar.tsx`、`PropsPage.tsx`、`NodeProps.tsx`、`ParamRow.tsx`、`MultiProps.tsx`、`EdgeProps.tsx`、`NoteProps.tsx`、`LayerProps.tsx`、`ListView.tsx`、`NodeRunDetail.tsx`、`LargeEditor.tsx`、`PromptPreview.tsx`，每个同名 `.css`、`.test.tsx`；`web/src/panels/inspector/paramView.ts`、`paramView.test.ts`；`schema/examples/show_if_vectors.json`（`evalShowIf` 的共用用例，K119；本叶子唯一允许新建的 `schema/` 文件）；`web/tests/e2e/inspector.spec.ts`。
-- 不许碰的文件：`web/src/canvas/`（`W.06.10` 的 `evalShowIf` 不改实现，只改为读同一份用例文件，由 `W.06.10` 的实施者做）、`web/src/state/`（新增的 action 由 `W.03` 实现）、`web/src/ops/`、其他 `panels/` 目录、`design/tokens.css`。
+- 要建 / 要改的文件：`web/src/panels/inspector/RightSidebar.tsx`、`PropsPage.tsx`、`NodeProps.tsx`、`ParamRow.tsx`、`MultiProps.tsx`、`EdgeProps.tsx`、`NoteProps.tsx`、`LayerProps.tsx`、`ListView.tsx`、`NodeRunDetail.tsx`、`LargeEditor.tsx`、`PromptPreview.tsx`，每个同名 `.css`、`.test.tsx`；`web/src/panels/inspector/paramView.ts`、`paramView.test.ts`；`web/tests/e2e/inspector.spec.ts`。
+- 不许碰的文件：`web/src/canvas/`（`W.06.10` 的 `evalShowIf` 与本叶各自实现同一语法；本叶测试内联四组 show_if 场景，不依赖不存在的共享向量文件）、`web/src/state/`（新增的 action 由 `W.03` 实现）、`web/src/ops/`、其他 `panels/` 目录、`design/tokens.css`。
 - 函数签名：见 §4。
 - 测试用例：
   - `W0703-T1 控件映射`：`C.03.02` §4 每一行一条（与 `C0302-T1`…`T10` 同输入）；`ui.widget='connection'` → `connection`
-  - `W0703-T2 show_if`：读 `show_if_vectors.json` 全部通过（与 `W0610-T8` 同一份）
+  - `W0703-T2 show_if`：测试内联 `kind == '提示词'`、`a && !b`、`n == 3`、`x || y` 四组表达式，并断言不认识的 `f(x)` 返回 true；与 W0610-T8 使用相同场景但不依赖共享向量文件（K445）
   - `W0703-T3 分组排序`：常用按 `ui.order`，高级折叠，`show_if` 为假不出现
   - `W0703-T4 接线`：`bind` 端口有连线 → 只读块 + 上游名；点它 → `useLocate`
   - `W0703-T5 提交`：单行 Enter 提交 1 次、值没变不提交、Esc 恢复；多行失焦提交
@@ -223,4 +223,4 @@ countTokens(text: string, model?: string): Promise<number>;   // POST /models/co
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-11-23 | 首版 | 第 8 棒；`P.09` K113、K114、K119 |
-| 2026-11-23 | 高级分组改按 `ui.group`；对象参数支持 `schema_from`；补 `W0703-T22` | `P.09` K211、K212 |
+| 2026-12-08 | K445：任务卡原要求的 `schema/examples/show_if_vectors.json` 不存在；W0703-T2 改为内联四组 show_if 场景，与 W0610-T8 使用相同表达式但不共享缺失文件；W0610-T17 复用已有 `schema_expand_vectors.json`，运行期 `ToolDef.schema` 来源不在前端目录 store 接口中 | `P.09` K445/Q84；最小边界裁决 |
