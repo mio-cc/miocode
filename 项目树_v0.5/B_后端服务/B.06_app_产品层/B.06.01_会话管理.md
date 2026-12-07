@@ -40,6 +40,7 @@ type Sessions interface {
 - 标题：新会话标题为空时，第一条用户消息后自动生成（截取前 20 字；有模型时由对话 Agent 在回复结束后生成一个更短的标题，走 `B.06.02` 的同一条执行路径，不单独调用模型）。M4。
 - 会话的存取用 `store.Sessions()`（`E.07.06`），经 `engine.Engine` 的公开方法拿到（`B.06-R1`）；"读—改—写"放在同一个 `Tx` 里。
 - 每次修改都写会话事件（`session.updated`、`session.graph_attached` 等），seq 在同一事务分配。
+- `DetachGraph` 取下当前图时先写 `session.graph_detached`；随后 `session.updated` 只报告其他会话字段，不用省略的 `active_graph_id` 表达清空。消费方收到当前图对应的 `session.graph_detached` 后把当前图置空。
 - `AttachGraph(makeActive=true)` 时同时写一条带 `graph` 卡片块的 system 消息（例如"已创建图「竞品定价调研」"）。M4（随消息存储）。
 - 会话默认授权书：新建会话时挂一份 1 档授权书（`S.04-R2`）。M3（随授权书）。
 

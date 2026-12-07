@@ -51,7 +51,7 @@ export function adaptTheme(c: typeof themeController): ThemeHooks;           // 
 ### 4.2 引擎一侧
 ```ts
 // web/src/canvas/core/engine.ts —— 签名见 W.06 §4.2
-export class CanvasEngine { constructor(root: HTMLDivElement, deps: EngineDeps, modules?: Partial<ModuleFactories>); /* events, cmd, bind, dropDoc, destroy */ }
+export class CanvasEngine { constructor(root: HTMLDivElement, deps: EngineDeps, modules?: Partial<ModuleFactories>); /* events, cmd, bind, boundDoc, dropDoc, destroy */ }
 
 // web/src/canvas/core/frame.ts
 export function createFrame(o: { raf: (cb: FrameRequestCallback) => number; caf: (h: number) => void;
@@ -156,7 +156,7 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 
 ### 实施卡
 - 要建 / 要改的文件：`web/src/canvas/Canvas.tsx`、`web/src/canvas/CanvasOverlays.tsx`、`web/src/canvas/adapters.ts`、`web/src/canvas/Canvas.test.tsx`、`web/src/canvas/core/engine.ts`、`web/src/canvas/core/engine.test.ts`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/frame.ts`、`web/src/canvas/core/frame.test.ts`、`web/src/canvas/core/emitter.ts`、`web/src/canvas/core/emitter.test.ts`、`web/src/canvas/core/scene.ts`、`web/src/canvas/core/scene.test.ts`、`web/src/canvas/core/scene.css`、`web/src/lib/i18n/zh.ts`、`web/src/env.d.ts`、`web/vite.config.ts`
-  - 说明：types.ts 放 `W.06` §4.2–§4.4 的全部类型；scene.css 是骨架层次和 --hx-z-canvas 层级。`web/src/lib/i18n/zh.ts` 只允许新增 `canvas.aria.root`、`canvas.aria.roledesc` 两个键，值均为“画布”。还没实现的模块，在 engine.test.ts 里用 `W.06` §4.4 形状的空实现占位，不进产品代码。
+  - 说明：types.ts 放 `W.06` §4.2–§4.4 的全部类型；scene.css 是骨架层次和 --hx-z-canvas 层级。`web/src/lib/i18n/zh.ts` 允许新增 `canvas.aria.root`、`canvas.aria.roledesc`、`canvas.hovercard.reason`、`canvas.hovercard.time`、`canvas.hovercard.actor` 五个键，值按 §6.2 与 §6.8 定义。还没实现的模块，在 engine.test.ts 里用 `W.06` §4.4 形状的空实现占位，不进产品代码。
 - 不许碰的文件：`web/src/canvas/core/view/`、`web/src/canvas/core/render/`、`web/src/canvas/core/interact/`、`web/src/canvas/core/geom/`、`web/src/canvas/core/layout/`、`web/src/canvas/core/minimap/`、`web/src/canvas/core/nest/`、`web/src/canvas/core/ghost/`、`web/src/canvas/core/runBridge.ts`（这些是其他叶子的文件，本叶子只调用它们的工厂）、`web/src/state/`、`web/src/ops/`、`web/src/lib/`、`web/src/shell/`、`web/src/panels/`
 - 函数签名：见 §4 与 `W.06` §4.2–§4.4。
 - 测试用例（vitest + jsdom，假 `raf`、假 store）：
@@ -172,7 +172,7 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
   - `W0601-T10 错误隔离`：某阶段任务抛错 → 同帧其他任务照常执行、`console.error` 1 次、下一帧 `full` 同步；连续 3 帧抛错 → `is-broken`
   - `W0601-T11 事件转发`：引擎发 `nav.enter` → `enterLayer` 被调用一次；`node.action{approve}` → `resolveApproval` 收到 `live` 里的 `approvalId`
   - `W0601-T12 只读`：`kind='library'`、`ops=null`、`ui.net='reconnecting'` 三种情况 `ctx.readonly()` 为 true
-  - `W0601-T14 React 接口清理`：主画布卸载后命令回到 null、事件退订、显式 stores 原样绑定、浮层收到同一 engine
+  - `W0601-T14 React 接口清理`：覆盖主画布卸载后命令回到 null、`useCanvasEvent` 退订、无 WorkspaceProvider 时显式 stores 原样绑定、CanvasOverlays 收到同一 engine（四个场景在同一 `describe` 下，不再重复使用测试编号）
   - `W0601-T15 帧性能标记`：`__HX_PERF__` 为 true 时每个非空阶段有成对 start/end mark 和帧结束 mark，空阶段无 mark；标记顺序与 `PHASES` 一致；false 时不产生任何标记
 - 在其他叶子跑的测试用例（不算本叶子的完成条件）：
   - `W0601-T13 端到端`：第 ⑫ 片 `W.12`（`web/tests/e2e/canvas-lifecycle.spec.ts`，§10 验收 4、5、6，Playwright，`anydoor --fake-llm`，示例图 `graph_loop.json`）
@@ -188,5 +188,5 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 | 2026-12-05 | 第 ⑪a 片 `m1-canvas-core` 复查（K291），状态改为"已审"：实施卡按 R24 重写白名单行（逐个写出 engine、frame、emitter、scene 的测试文件；原来的"对应的 `*.test.ts`"relay 读不出来）；`W0601-T13` 端到端移入第 ⑫ 片 `W.12`；§6.3 写明 M1 不建 ghost 模块、不订阅 model（K290）。接口、行为不变。领取排在第 ⑩c 片 `W.05` 之后（`types.ts` 依赖 `@/ops/types`） | `P.09` K290、K291 |
 | 2026-12-06 | Q41/K420：按 G.04.06 将骨架类名统一为 `hx-world__ui`、`hx-canvas__ui`；白名单增加 `web/src/lib/i18n/zh.ts`，只允许新增 `canvas.aria.root`、`canvas.aria.roledesc` 两个“画布”键，修复 W.06.02/W.06.07/W.06.13 的引用 | `P.09` K420；沟通.md Q41 |
 | 2026-12-06 | Q43/K421：`CanvasEngine` 增加可选 `modules?: Partial<ModuleFactories>`；按 §6.1 顺序组装已注入模块，缺失模块保持空操作并判空，测试用空实现覆盖组装与销毁 | `P.09` K421；沟通.md Q43 |
-| 2026-12-07 | K433：补齐 React 接口缺口的测试验收；stores 缺省读取同源 Context；允许 core 导入 state 纯值；明确 mountSlot 只路由到已注入模块；补 hovercard 的 origin/history/revert/locate 语义；补 `frame.ts` 性能 mark、`env.d.ts`/Vite perf 白名单与 W0601-T14/T15 | `P.09` K433；沟通.md Q59、Q60；m1-canvas-core 交叉评审 |
+| 2026-12-07 | K434/Q67：将 `boundDoc()` 纳入公共引擎签名；zh.ts 白名单明确 aria 与 hovercard 五键；mountSlot 的 minimap/nest 工厂接口分别预留 `mount(host)` / `mountCard(host)`，本叶未注入时仍为空操作；生产摇树证据由 W.11 验收 | `P.09` K434；沟通.md Q67 |
 | 2026-11-23 | §6.5 加性能构建里的帧阶段标记 | 第 10 棒写 `W.11`；`P.09` K168

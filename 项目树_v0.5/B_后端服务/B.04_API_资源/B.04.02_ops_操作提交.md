@@ -43,7 +43,9 @@
 
 ## 5. 行为
 - `actor` 一律来自鉴权（`Caller.Actor`），请求体里的 actor 字段被忽略（`C.05.01` §3）。
+- `actor` 查询参数若提供必须是 `kind:id`，按 `kind` 和 `id` 精确匹配；裸 `id` 返回 `400 bad_request`。`instance_id` 不参与历史过滤。历史读取需要 `graph.read`（M1 固定放行）。
 - 409 响应带 `missed_ops`，前端据此本地合并（`W.05`）。
+- `cursor` 对调用方是不透明字符串；M1 实现可使用版本号的十进制字符串，但客户端不得解析或自行计算。
 - 采纳提议：内部以用户身份把被采纳的 Op 提交给流水线，`approver=user`（`C.08-R7`）。
 - `presence` 是 E 级事件，不落库，不经过 Op。
 

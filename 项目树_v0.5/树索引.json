@@ -1424,6 +1424,16 @@
       "lvl": 3,
       "children": [],
       "path": "E_内核_engine/E.07_store_持久化/E.07.06_会话仓库.md"
+     },
+     {
+      "id": "E.07.07",
+      "name": "图恢复存储修复",
+      "desc": "GraphRepo.Restore、memstore/SQLite 实现、契约测试",
+      "type": "实",
+      "src": "K434",
+      "lvl": 3,
+      "children": [],
+      "path": "E_内核_engine/E.07_store_持久化/E.07.07_图恢复存储修复.md"
      }
     ],
     "path": "E_内核_engine/E.07_store_持久化/E.07_store_持久化.md"
@@ -2134,6 +2144,16 @@
       "lvl": 3,
       "children": [],
       "path": "E_内核_engine/E.16_run_运行/E.16.07_运行层生产接线.md"
+     },
+     {
+      "id": "E.16.08",
+      "name": "运行管理器关闭修复",
+      "desc": "Manager.Shutdown、并发 Start/Close 边界、阻塞执行器测试",
+      "type": "实",
+      "src": "K434",
+      "lvl": 3,
+      "children": [],
+      "path": "E_内核_engine/E.16_run_运行/E.16.08_运行管理器关闭修复.md"
      }
     ],
     "path": "E_内核_engine/E.16_run_运行/E.16_run_运行.md"

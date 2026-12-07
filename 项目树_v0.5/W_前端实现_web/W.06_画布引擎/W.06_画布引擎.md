@@ -240,7 +240,7 @@ export type ThumbPainter = { paint(cv: HTMLCanvasElement, src: { model: GraphMod
 ```
 - `GraphModel`、`NodeRec`、`CanvasSelection`、`LiveRun`、`Precheck` 分别来自 `W.03.01`、`W.03.03`、`W.03.04`、`W.05` 的导出类型（`W.01-R6`）。
 - `NodeShape` 的端口类型：声明里是 `$T` 的端口取 `OpsApi.portTypes(scope)` 的推断结果（`W.05` §4.1，`P.09` K99），推断不到为声明值；显示类别按 `C.04.01-R4`。`firstFit` 用 `OpsApi.fits(src, dst)`（同样是 K99 新增）判断两个数据类型能不能接。
-- 模块用工厂创建：`createXxx(ctx): Xxx & { dispose(): void }`，由 `engine.ts` 按 §6.1 的顺序组装；模块之间不互相 import 实现文件，只用 `EngineCtx` 上的接口。
+- 模块用工厂创建：`createXxx(ctx): Xxx & { dispose(): void }`，由 `engine.ts` 按 §6.1 的顺序组装；`minimap` 工厂额外提供 `mount(host): () => void`，`nest` 工厂额外提供 `mountCard(host): () => void`，分别由 `cmd.mountSlot('minimap'|'nestCard', host)` 转交；模块之间不互相 import 实现文件，只用 `EngineCtx` 上的接口。
 - 构造函数第三个参数 `modules?: Partial<ModuleFactories>` 是各叶子模块工厂的唯一注入点（`W.06.01` 定义）。未提供的工厂对应的 `EngineCtx` 字段为空，调用方须判空并按空操作处理；测试可注入空实现验证组装顺序和销毁行为。
 
 ## 5. 数据结构
@@ -374,4 +374,4 @@ URL 变化 → 工作区 `setLocation` → view `enterScope(scope)` → 引擎�
 | 2026-11-23 | R8 与 §4.2 `EngineDeps.t` 注释：允许 `common.` 键，预检的 `textKey` 原样传入 | 第 10 棒写 `W.10`；`P.09` K159 |
 | 2026-12-06 | K420：按 G.04.06 将 DOM 骨架的 `hx-world-ui`、`hx-canvas-ui` 统一为 `hx-world__ui`、`hx-canvas__ui`；相关交互文档同步引用 | `P.09` K420；W.06.01 Q41 |
 | 2026-12-06 | K421：`CanvasEngine` 增加可选 `modules?: Partial<ModuleFactories>` 注入点，未提供的模块在 `EngineCtx` 上缺省并按空操作处理；W.06.01 测试注入空实现，后续叶子沿用该接口 | `P.09` K421；W.06.01 Q43 |
-| 2026-12-07 | K433：明确 `cmd.mountSlot` 只调用已注入 minimap/nest 模块，未注入模块返回空解除函数，不在 React host 创建临时子元素；W.06.01 按此完成边界实现 | `P.09` K433；W.01-R10；沟通.md Q59 |
+| 2026-12-07 | K434：`CanvasEngine.boundDoc()` 纳入公共引擎接口；未注入的 minimap/nest 保持空操作，但工厂接口预留 `mount(host)` / `mountCard(host)` 供 W.06.12/W.06.13 接线；W.06.01 的性能摇树证据归 W.11 §6.7 | `P.09` K434；沟通.md Q67 |

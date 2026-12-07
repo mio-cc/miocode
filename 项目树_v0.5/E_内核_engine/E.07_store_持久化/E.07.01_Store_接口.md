@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | E.07 store 持久化 |
 | 下级 | 无 |
-| 状态 | 冻结 |
+| 状态 | 已审 |
 | 素材 | 引01§2 |
-| 最后修改 | 2026-12-05 |
+| 最后修改 | 2026-12-07 |
 
 ## 1. 职责
 定义存储接口：所有持久化读写都通过它（`P.09` K34：合并 `引01` 与 `引04` 两版）；建 `schema/api.schema.json` 里存储和接口共用的 6 个结构（`P.09` K236）；写契约测试 `storetest`。
@@ -44,7 +44,7 @@ type GraphRepo interface {
     Commit(ctx context.Context, c Commit) error
     Base(ctx context.Context, id, branch string, version int64) (Snapshot, error)
     SoftDelete(ctx context.Context, id string, at time.Time) error
-    Branches(ctx context.Context, id string) ([]gen.BranchMeta, error)
+    Restore(ctx context.Context, id string) error
     CreateBranch(ctx context.Context, id string, b gen.BranchMeta) error
     DeleteBranch(ctx context.Context, id, name string, at time.Time) error
 }
@@ -527,9 +527,10 @@ var (
   - `Commit`：同一个事务里：图或分支不存在、分支已删除：`ErrNotFound`；`c.Ops` 为空、版本号不是从分支 head+1 起连续：`ErrConflict`（`engine/op` 据此知道要 rebase，`C.05.04`）；Op 的 `id` 重复：`ErrConflict`；出错时什么都不写；追加 Op 记录；存最后一个版本的哈希（`Doc` 非空时连全文）；分支 head 推进；`main` 分支时 `GraphMeta` 的 `version`、`title`、`stats`、`updated_at` 一起更新，其他分支只更新 `updated_at`。
   - `Base(v)`：取这个分支版本 ≤ v 的最近一份全文；草稿分支自己没有全文时取 main 在 `base_version` 及以前的最近全文，再接上 main 到 `base_version` 的 Op 和本分支的 Op。`v` 大于 head：`ErrNotFound`。
   - `List` 不含已删除；`Meta` 已删除的仍能读到（`deleted_at` 有值）。
+  - `Restore`：只清除图的 `deleted_at`，不改图版本、标题、内容或更新时间；不存在：`ErrNotFound`；未删除的图返回 nil。
   - `Branches`：按名字排序，不含已删除；`behind`、`ahead` 读出时算（`api.schema.json` 的说明）。`CreateBranch`：名字必须是 `draft/…`（否则 `ErrConflict`），`base_version` ≤ main 的 head，已存在（含已删除）：`ErrConflict`；`head` 取 `base_version`。`DeleteBranch` 不能删 `main`（`ErrConflict`），分支不存在或已删除：`ErrNotFound`；名字不是 `main` / `draft/…`：`ErrConflict`。
 - **Op**：`Coalesce` 只替换原 Op 的 `payload`，版本号、`inverse` 以外的字段不变（`C.05.04` §4、`C.06.03-R4`）；`UndoPush` 的 `Seq` 由调用方给，同一 (图, 分支, actor) 递增；`UndoTop(undone=false)` 取 seq 最大且没撤销的一条，`undone=true` 取 seq 最大且已撤销的一条；`UndoMark` 同时把这个 `GroupID` 的全部 Op 记录的 `undone` 改成同样的值。
-- **不存在的对象**：对不存在的图、运行调用写方法（`Commit`、`SoftDelete`、`CreateBranch`、`SetStatus`、`AddUsage`、`SetProgress`、`AcquireLease`、`RenewLease`、`PutNodeStates`、`PutView`、`AppendRun`）返回 `ErrNotFound`；`Checkpoints().Put`、`ToolCalls().Begin`、`AppendSession` 不检查运行或会话是否存在；读方法对不存在的运行返回空结果。
+- **不存在的对象**：对不存在的图、运行调用写方法（`Commit`、`SoftDelete`、`Restore`、`CreateBranch`、`SetStatus`、`AddUsage`、`SetProgress`、`AcquireLease`、`RenewLease`、`PutNodeStates`、`PutView`、`AppendRun`）返回 `ErrNotFound`；`Checkpoints().Put`、`ToolCalls().Begin`、`AppendSession` 不检查运行或会话是否存在；读方法对不存在的运行返回空结果。
 - **运行**：`Create` 的 `no` = 这张图已有运行的最大 `no` + 1，`last_seq` 为 0；`List` 按 `created_at` 倒序、同时间按 id 倒序（Limit 同 `GraphQuery`），四个过滤条件都是"等于"，空值表示不过滤；`Unfinished` 是 `pending`、`running`、`paused` 的，按 `created_at` 升序；`AcquireLease`：没有持有者、持有者就是 owner、或 `lease_until` ≤ now 时成功；`RenewLease` 不是持有者：`ErrLeaseHeld`；`PutNodeStates` 按 `exec_key` 覆盖写，`NodeStates` 按 `exec_key` 排序；`ViewBefore` 取 seq ≤ 给定值的最近一份。
 - **事件**：
   - `AppendRun`：同一个事务里给每条事件填 `seq`（从这次运行的 `last_seq` + 1 起连续，`C.06.01-R1`），同时更新 `RunMeta.last_seq`；调用方只传 P、S 级（E 级不落库），`evs` 的元素被原地填写 `seq`；运行不存在：`ErrNotFound`。`AppendSession` 同理，从这个会话已有的最大 seq + 1 起。
@@ -556,11 +557,12 @@ var (
 
 ### 实施卡
 - 要建 / 要改的文件：`schema/api.schema.json`、`tools/schemacheck/api_test.go`、`gen/types.go`、`gen/consts.go`、`gen/union.go`、`web/src/lib/protocol/generated/types.ts`、`web/src/lib/protocol/generated/consts.ts`、`web/src/lib/protocol/generated/wire.ts`、`engine/store/store.go`、`engine/store/errors.go`、`engine/store/storetest/storetest.go`、`engine/store/storetest/graphs.go`、`engine/store/storetest/ops.go`、`engine/store/storetest/runs.go`、`engine/store/storetest/events.go`、`engine/store/storetest/misc.go`
-- 生成物（`gen/`、`generated/`）由验证者在加了 `api.schema.json` 之后运行 `go run ./tools/gen` 产出，实施者不手写（`G.02.05-R1`）；改不到的生成物不改。
+- 修复叶 `E.07.07 图恢复存储修复` 承接 `GraphRepo.Restore`、memstore/SQLite 实现和共享契约测试；本叶只定义接口、行为和 `E0701-T5` 契约要求，不重新打开已冻结实现叶。
 - 不许碰的文件：`tools/gen/`、`tools/relay/`、`tools/build/`、`engine/store/memstore/`、`engine/store/sqlite/`、`internal/`、`cmd/`、`web/src/lib/protocol/mapping.ts`
 - `storetest.Run(t *testing.T, newStore func(t *testing.T) store.Store)`：每个子测试用一个新的 `Store`；契约用例写成 `storetest` 里的子测试，子测试名以下面"在其他叶子跑"的编号开头（`storetest` 不是 `_test.go` 文件，由两种实现的测试调用）。
 - 测试用例：
   - `E0701-T4 api.schema.json`：6 个结构各一个合法例、各两个以上反例（缺必填、多出字段、`no` 为 0、`progress` 为 1.5、`behind` 为 -1、时间不带 `Z`）
+  - `E0701-T5 GraphRepo.Restore`：软删除后恢复，`Meta` 的 `deleted_at` 清空且 `List` 重新返回；恢复不存在的图返回 `ErrNotFound`；重复恢复幂等
 - 在其他叶子跑的测试用例（不算本叶子的完成条件；用例写在本叶子的 `storetest` 里）：
   - `E0701-T1 契约测试全集`：7 个仓库各至少 5 条，覆盖 §5 的每一条（`Commit` 的版本不连续、分支不存在、Op id 重复；`Base` 的全文 + 之后的 Op、草稿分支接 main；`Branches` 的 `behind`、`ahead`；`UndoTop` / `UndoMark` 同步 Op 的 `undone`；`Create` 分配 `no`；`List` 的过滤、排序、翻页不重不漏；`AcquireLease` 三种成功和一种失败；`AppendRun` 填 seq、运行不存在；`Begin` 幂等；`Finish` 状态限制；哨兵错误用 `errors.Is`）
   - `E0701-T2 Tx 回滚`：`fn` 返回错误、`fn` panic 两种情况下，`fn` 里做的图、运行、事件写入都不留下；嵌套 `Tx` 里的写入随外层一起提交或回滚
@@ -577,4 +579,4 @@ var (
 | 2026-11-23 | 测试用例写明在本叶子跑的 C 层用例 | 第 4 片复查；`P.09` K227 |
 | 2026-11-24 | 第 6 片（`m0-store`）开工前复查：本片只做 7 个仓库；方法清单写全；会发给前端的 6 个结构写进 `api.schema.json`、存储用 `gen` 类型；`Commit` 是图内容唯一的写法，`Base` 只取全文和之后的 Op（重放在 `engine/op`）；事件按流分方法，图协同流不进事件表；去掉 `obs.Usage`；实施卡按 `G.02.06-R24` 重写；状态改为"已审" | `P.09` K236、K237 |
 | 2026-11-24 | 状态改为"冻结"：第 6 片（`m0-store`）squash 合并进代码仓库 `main`，提交 `89998584f1faadbb8d014b636230faea4bdd0c30`（`G.02.06-R21`） | `relay slice` 通过；评审 8 条全部符合；按 `G.08-R3` 由验证者合并 |
-| 2026-12-05 | `Store` 加 `Sessions() SessionRepo`：接口、表、迁移由新叶子 `E.07.06` 定义并实现，本文只登记这一行 | `P.09` K403 |
+| 2026-12-07 | K434/Q63：补 `GraphRepo.Restore` 接口、行为和 `E0701-T5` 契约要求；实现与共享测试由新建 R21 修复叶 `E.07.07` 承接，避免改动已冻结的 memstore/SQLite 叶子 | `P.09` K434；沟通.md Q63 |

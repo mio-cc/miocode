@@ -72,7 +72,7 @@ type SecretResolver interface {
 2. **内置资产**：`Assets` 是只读的 `fs.FS`，根目录就是仓库的 `schema/`。测试里用 `os.DirFS("../../schema")`；产品程序里由 `internal/app` 提供一份嵌入的（`go:embed`，见 `B.06` 的归属说明）。注册表加载失败（资产文件格式错）是组装失败：`New` 返回带文件名和行号的错误。
 3. **演示模式**：`ModelConfig.Demo` 为真时由 `E.10.08` 的 `fake.NewDemoSource` 包装已注册的模型源；运行管理器收到这个 `llm.Source`，`Engine.Models()` 返回它，`Engine.DefaultModel()` 返回 `fake/large-model`。为假时 `Engine.Models()` 返回普通 `llm.Registry`，`DefaultModel()` 返回 `false`。
 4. **执行器表**：`Executors()` 用 `exec/builtin.NewM1` 收录 `Runs().Executors()` 交出的 Agent、上下文装配执行器（`E.16.07`），加上资源、工具、分支、汇合四项。注册只在组装阶段做一次，之后只读。
-5. **关闭**：`Close` 按 `B.01` §4 的顺序：运行管理器停止派发 → 等在飞的执行到安全点（最多 10 秒）→ 刷新事件写入 → 关闭存储。`Store`、`Blobs` 由调用方打开，也由调用方关闭；`Close` 只关内核自己建的东西。
+5. **关闭**：`Close` 按 `B.01` §4 的顺序：先停止接收新的运行启动，再调用 `Runs().Shutdown`（等待在途 `Start` 完成并等待所有活动句柄到安全点，最多 10 秒）→ 刷新事件写入 → 关闭存储。`Store`、`Blobs` 由调用方打开，也由调用方关闭；`Close` 只关内核自己建的东西。
 
 ## 6. 不变量
 - 内核里没有全局可变状态：所有部件都挂在 `Engine` 上，两次 `New` 互不影响
@@ -97,6 +97,8 @@ type SecretResolver interface {
   - `E01-T2 缺必需依赖`：依次把 `Store`、`Blobs`、`Clock`、`Secrets`、`Assets`、`Instance` 置空，`New` 都返回错误且错误里写明缺的是哪一项
   - `E01-T4 两次组装互不影响`：两次 `New` 得到两个 `Engine`，各自的注册表、事件中心、运行管理器是不同的实例；一个 `Close` 不影响另一个
   - `E01-T5 内置资产从 Assets 读`：换一份只有 `nodedefs/` 的 `fstest.MapFS`，`New` 返回带文件名的错误，不留半组装的 `Engine`
+  - **在其他叶子跑的测试用例（不算本叶子的完成条件）：**
+    - `E01-T6 关闭等在飞运行退出`：由 E.16.07 的运行管理器修复片用阻塞执行器保持运行活动；调用 `Close` 后断言在途执行完成、句柄 `Done` 已关闭且持久化运行进入终态；不访问网络。
 - 在其他叶子跑的测试用例（不算本叶子的完成条件）：
   - `E01-T3 演示模式`：在 `E.10.08` 的演示模式修复中验收 `ModelConfig{Demo: true}` 的 fake Provider、默认模型和不联网调用；本叶不重复验收
 - 允许使用的依赖：标准库 + `G.10` 已登记依赖
