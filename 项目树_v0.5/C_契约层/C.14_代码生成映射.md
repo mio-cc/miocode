@@ -6,8 +6,8 @@
 | 类型 | 实施 |
 | 上级 | C 契约层 |
 | 下级 | 无 |
-| 状态 | 已审 |
-| 素材 | 引01§4；`P.09` K102、K293、K443 |
+| 状态 | 冻结 |
+| 素材 | 引01§4；`P.09` K102、K293、K443、K444 |
 | 最后修改 | 2026-12-08 |
 
 ## 1. 职责
@@ -161,4 +161,4 @@ Go 侧按固定结构读这些 YAML，不认识的键报错；`authz_matrix.yaml
 | 2026-11-26 | 按 K234 / K303 改回"已审"：补齐令牌/主题（`design/tokens.css`、`design/themes/*.css`）、图标（`design/icons/`）与快捷键表（`schema/builtin/shortcuts.yaml`）的生成与测试（`C14-T8`–`T10`） | 第 ⑨a 片 `m1-web-assets` 前置生成物落地；`P.09` K303 |
 | 2026-11-27 | 状态改回"冻结"：第 ⑨a 片 `m1-web-assets` squash 合并进代码仓库 `main`，提交 `dda3280ba7d936dfe7c2301abedb75f997013b55`（`G.02.06-R21`） | `relay slice` 与全量检查通过；三轮独立评审 22 条全部符合/已处理；Codex 合并并删分支 |
 | 2026-12-08 | 按 K443 重开为“已审”：补齐 `layout.yaml` / `layout_vectors.json`、`LayoutTable` / `Layout` / `LAYOUT` 生成、`tokens` 布局令牌一致性检查及 C14-T11–T13；C.14 只校验布局资产和生成出口，几何算法仍归 W.06.10 / E.17.02 | `P.09` K443；解除 W.06.10 的契约前置阻塞 |
-| 2026-12-08 | 按 K444 补登记 B.06.00 资产同步副本 `internal/app/assets/schema/builtin/layout.yaml`：只允许逐字节复制新增的 `schema/builtin/layout.yaml`，不改资产测试、嵌入代码或其他 `internal/` 文件；C.14 叶子检查 ⑦ 的唯一失败由此解除 | `P.09` K444；沟通.md Q83；B.06.00 `TestAssetsCopyMatchesSource` |
+| 2026-12-08 | 状态改为“冻结”：修复片 `m1-layout-contract` squash 合并进代码仓库 `main`，合并提交 `ea6aa9a`（`G.02.06-R21`） | 片级 `relay slice`、独立评审和合并前 gates 全部通过；C14-T1–T13、资产副本和生成物检查均通过 |

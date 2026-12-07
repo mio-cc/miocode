@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 草稿 |
-| 素材 | 设07（端口位置、贝塞尔、命中测试）；demo `设计规范_v0.3/src/23_geom.js`（`L`、`nodeH`、`portPos`、`bez`、`bounds`、`nearestPort`）；demo v0.5 `37_nodes.js`（多行文本框行高 92）；`P.09` K102、K104 |
-| 最后修改 | 2026-11-23 |
+| 状态 | 已审 |
+| 素材 | 设07（端口位置、贝塞尔、命中测试）；demo `设计规范_v0.3/src/23_geom.js`（`L`、`nodeH`、`portPos`、`bez`、`bounds`、`nearestPort`）；demo v0.5 `37_nodes.js`（多行文本框行高 92）；`P.09` K102、K104、K443、K444 |
+| 最后修改 | 2026-12-08 |
 
 ## 1. 职责
 画布引擎里所有"不读 DOM 的几何"：布局常数、节点形状（宽高、端口列表、节点上显示哪几个参数）、节点 / 便签 / 端口的世界坐标、连线的贝塞尔路径、包围盒、矩形查询（空间索引）、最近端口、网格吸附。其他模块只通过 `ctx.geom`（`W.06` §4.4 的 `Geom`）拿这些值。
@@ -203,8 +203,9 @@ collapsed：h = head
 6. 1000 节点图框选、视口裁剪：`query` 每次 ≤ 0.3ms。
 
 ### 实施卡
-- 要建 / 要改的文件：`schema/builtin/layout.yaml`（§5.1，本叶子唯一允许新建的 `schema/` 文件）、`schema/examples/layout_vectors.json`（§5.2）、`web/src/canvas/core/geom/const.ts`、`shape.ts`、`ports.ts`、`bezier.ts`、`hit.ts`、`index.ts`，以及 `shape.test.ts`、`ports.test.ts`、`bezier.test.ts`、`hit.test.ts`、`index.test.ts`。
-- 不许碰的文件：`web/src/lib/protocol/generated/`（运行 `make gen` 生成 `LAYOUT`；生成器还不认识 `layout.yaml` 时上报 `C.14`，不手写常数）、`tools/gen/`、`design/tokens.css`、`web/src/canvas/core/render/`、`interact/`、`layout/`、`web/src/state/`、`web/src/ops/`。
+- 要建 / 要改的文件：`web/src/canvas/core/geom/const.ts`、`web/src/canvas/core/geom/shape.ts`、`web/src/canvas/core/geom/ports.ts`、`web/src/canvas/core/geom/bezier.ts`、`web/src/canvas/core/geom/hit.ts`、`web/src/canvas/core/geom/index.ts`、`web/src/canvas/core/geom/shape.test.ts`、`web/src/canvas/core/geom/ports.test.ts`、`web/src/canvas/core/geom/bezier.test.ts`、`web/src/canvas/core/geom/hit.test.ts`、`web/src/canvas/core/geom/index.test.ts`
+- 说明：C.14 已在 `ea6aa9a` 冻结并生成 `LAYOUT`；本叶只从 `@/lib/protocol` 读取 `LAYOUT`、`CATEGORY_MAP`、NodeDef 等已生成出口，提供几何纯函数和测试。布局源、生成器、生成物、布局向量资产和 B.06.00 资产副本均属于 C.14，禁止在本叶重复创建或修改。
+- 不许碰的文件：`schema/`、`gen/`、`web/src/lib/protocol/generated/`、`tools/gen/`、`design/tokens.css`、`web/src/canvas/core/render/`、`web/src/canvas/core/interact/`、`web/src/canvas/core/layout/`、`web/src/state/`、`web/src/ops/`。
 - 函数签名：见 §4。
 - 测试用例（纯函数为主；`createGeom` 用假 `ctx`）：
   - `W0610-T1 常数一致`：`L` 的每个字段等于 `LAYOUT` 对应字段；`COMPACT_TYPES` 含 6 个类型
