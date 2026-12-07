@@ -76,6 +76,7 @@ type GraphService interface {
     Get(ctx context.Context, id, branch string, version int64) (GraphRead, error)
     PatchTitle(ctx context.Context, id, branch string, req GraphMetaUpdate) (OpsApplied, error)
     Delete(ctx context.Context, id string, at time.Time) error
+    Restore(ctx context.Context, id string) error
     Validate(ctx context.Context, id, branch string) (GraphValidation, error)
 }
 func (a *App) Graphs() GraphService
@@ -156,7 +157,7 @@ func IsRunInvalid(error) bool
 - 测试用例：
   - `B0600-T1 打开与资产`：`Open` 成功；`Engine().Registry().Snapshot()` 里有 13 个内置节点定义；`Assets()` 能读到每个 `*.schema.json`，读不到 `examples/` 下的任何文件，并逐项确认 `internal/app/assets/schema/` 与仓库 `schema/` 源一致
   - `B0600-T2 内核组装失败`：`Options` 缺必填项（如 `Instance` 为空）时 `Open` 返回错误，错误里写明缺的是哪一项
-  - `B0600-T3 图服务错误出口`：图服务把存储/Op 错误归一为 `ErrNotFound`、`ErrConflict`、`ErrInvalidGraph`，`errors.Is` 可判断；列表、读取、改标题、校验的成功路径由 B.04.01 调用
+  - `B0600-T3 图服务错误出口`：图服务把存储/Op 错误归一为 `ErrNotFound`、`ErrConflict`、`ErrInvalidGraph`，`errors.Is` 可判断；列表、读取、改标题、校验的成功路径由 B.04.01 调用；恢复路径由 `GraphService.Restore` 调用 `GraphRepo.Restore`，不存在图归一为 `ErrNotFound`，具体 HTTP 路由由 B.04.01 验收
   - `B0600-T4 Op 服务错误出口`：OpsService 把 Op 错误归一为 `ErrNodeLocked`、`ErrEstopped`、`ErrForbidden`、`ErrBadRequest`，`Is*` 可判断；无可撤销归一为成功空 applied
   - `B0600-T5 RunService 行为与错误出口`：用 memstore、内存 blob、固定时钟和假图/假事件运行完整服务；验证 Start 的默认值与返回、List 过滤分页和 run.read、Get 的当前路径、Pause/Resume/Cancel 的 actor 与持久化返回、Nodes 的 seq/scope/node_id 交集、NodeDetail 按完整 exec_key 聚合 node.input/output、ctx_ref、prompt_ref、llm_calls、tool_calls、状态/错误/费用/时间；缺失运行/exec_key、无效查询、未授权、已终态或无活动句柄分别归一到 `ErrRunNotFound`、`ErrBadRequest`、`ErrForbidden`、`ErrRunState`，`errors.Is` / `Is*` 可判断；详情只返回同运行事件里的引用，不读取 blob 正文；追加 K432 场景：不可读记录占满原始页时返回空 items 但保留推进的游标，顺游标走到底无重复/漏项；同节点不同 attempt/Scopes 的调用不串入详情，即使同一执行的显示 Path 不同也按规范化执行键匹配；至少两条同执行模型调用有非零费用，返回费用之和且不重复计投影费用。正例事件/Loc/WsRef/枚举均符合 `C.06.02`、`C.06.05`，不得用非法引用、虚构执行键或非法策略值代替正例
 - 允许使用的依赖：标准库 + `G.10` 已登记依赖
@@ -174,3 +175,4 @@ func IsRunInvalid(error) bool
 | 2026-12-06 | K428 补充：B.04.02 先交付不依赖 OpsService 的 History/Undo/Redo/Revert，Submit、无可撤销空 applied 和错误映射待 OpsService 实现后回补 | `P.09` K428；沟通.md Q54 |
 | 2026-12-07 | K431：补齐预留的 RunService 产品层实现及 M1 行为、T5；覆盖启动、列表、概览、控制、节点投影与详情、授权和错误归一；B.04.03 保持 HTTP 适配边界 | `P.09` K431；沟通.md Q56 |
 | 2026-12-07 | K432/Q58：允许授权过滤后的短页/空页，沿用原始页游标；NodeDetail 按 C.06.05 的规范执行键筛选事件，节点费用仅累加该执行的模型调用；T5 增加授权分页、跨迭代隔离、费用及合法夹具断言；修正 RunStart 不含 budget 的描述，白名单逐个补列现有 runs 实施文件 | `P.09` K432；沟通.md Q58 |
+| 2026-12-07 | K434/Q63：在 GraphService 增加 Restore，调用 E.07.07 交付的 GraphRepo.Restore 并把 ErrNotFound 保持为产品层错误；B.0600-T3 验收恢复行为，HTTP 路由与端到端断言由 B.04.01 完成 | `P.09` K434；沟通.md Q63 |
