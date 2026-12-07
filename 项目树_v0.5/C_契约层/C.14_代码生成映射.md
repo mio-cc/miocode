@@ -6,25 +6,25 @@
 | 类型 | 实施 |
 | 上级 | C 契约层 |
 | 下级 | 无 |
-| 状态 | 冻结 |
-| 素材 | 引01§4 |
-| 最后修改 | 2026-11-27 |
+| 状态 | 已审 |
+| 素材 | 引01§4；`P.09` K102、K293、K443 |
+| 最后修改 | 2026-12-08 |
 
 ## 1. 职责
-定义 `schema/` 到 Go 代码和 TypeScript 代码的生成规则，特别是生成器处理不好的情况（判别联合、可空、开放对象）怎么办；实现生成器 `tools/gen`。生成流程和生成物清单见 `G.16`。本叶子是 `tools/gen` 唯一的负责叶子：`G.16` 清单里以后要补的生成物（令牌、主题、图标、字体、布局常数、快捷键），源文件出现后由本叶子改回"已审"再实施（`P.09` K234）。
+定义 `schema/` 到 Go 代码和 TypeScript 代码的生成规则，特别是生成器处理不好的情况（判别联合、可空、开放对象）怎么办；实现生成器 `tools/gen`。生成流程和生成物清单见 `G.16`。本叶子是 `tools/gen` 唯一的负责叶子；令牌、主题、图标、布局常数、快捷键等源文件出现后，由本叶子统一生成并校验。
 
 ## 2. 工具与输出
-生成器是自研的 Go 程序 `tools/gen`（一个 `package main`），读 `schema/*.schema.json`、`schema/builtin/` 和 `design/`，同时输出 Go 和 TS/CSS；不用第三方生成工具，不依赖 Node（`P.09` K234、K303）。`go run ./tools/gen` 一次生成下表全部文件；`tokens`、`icons` 子命令分别只生成令牌/主题和图标表；`fonts` 子命令在字体源文件出现前报"还没有源文件"并以 1 退出。
+生成器是自研的 Go 程序 `tools/gen`（一个 `package main`），读 `schema/*.schema.json`、`schema/builtin/` 和 `design/`，同时输出 Go 和 TS/CSS；不用第三方生成工具，不依赖 Node（`P.09` K234、K303）。`go run ./tools/gen` 一次生成下表全部文件；`tokens` 子命令生成令牌/主题并校验 `schema/builtin/layout.yaml` 与 `design/tokens.css` 的对应令牌；`icons` 子命令生成图标表；`fonts` 子命令在字体源文件出现前报"还没有源文件"并以 1 退出。
 
 | 输出 | 内容 |
 |---|---|
 | `gen/types.go` | 全部 schema 类型（§3）、`ApplyDefaults` |
 | `gen/union.go` | 判别联合的解码、`DecodeAs`（§4） |
 | `gen/consts.go` | 常量（§5.2） |
-| `gen/tables.go` | 数据表与状态机转换函数（§5.3） |
-| `web/src/lib/protocol/generated/types.ts` | 全部 schema 类型、`withDefaults…`；与类型同名的常量对象（`RunStatus.Done`） |
-| `web/src/lib/protocol/generated/consts.ts` | 与类型不同名的常量对象：`Ev`、`ErrCode`、`DiagCode`、`Act`、`SseControl`、`NodeType` |
-| `web/src/lib/protocol/generated/tables.ts` | 数据表（`AUTHZ_MATRIX`、`SHORTCUTS` 等）与转换函数 |
+| `gen/tables.go` | 数据表与状态机转换函数；布局常数 `LayoutTable` 与 `Layout` | §5.3 |
+| `web/src/lib/protocol/generated/types.ts` | 全部 schema 类型、`withDefaults…`；与类型同名的常量对象（`RunStatus.Done`） | §3、§5.2 |
+| `web/src/lib/protocol/generated/consts.ts` | 与类型不同名的常量对象：`Ev`、`ErrCode`、`DiagCode`、`Act`、`SseControl`、`NodeType` | §5.2 |
+| `web/src/lib/protocol/generated/tables.ts` | 数据表（`AUTHZ_MATRIX`、`SHORTCUTS` 等）与转换函数；布局常量 `LAYOUT` | §5.3 |
 | `web/src/lib/protocol/generated/wire.ts` | 前端字段映射表 `WIRE_TYPES`（§5.1，按类型） |
 | `web/src/lib/i18n/generated/messages.ts` | `ERRORS`、`ASSIGN`（`W.10` §4.5） |
 | `web/src/styles/tokens.css` | 设计令牌副本（源 `design/tokens.css`，`U.02-R1`） |
@@ -98,13 +98,22 @@ Op 的 `payload`、事件的 `data`、`MessageBlock`、`MessageRef`、`NodeDef.i
 | `authz_matrix.yaml` | `AuthzRows []AuthzRow`（每行 `Actions []Action`、`Levels [5]AuthzCell`，格是判定或 `{If, Then, Else}`）、`AuthzFixed map[Action]ActorKind`、`AuthzOpActions map[OpKind]string` | `AUTHZ_MATRIX` |
 | `state_machine.yaml` | `RunCanTransition(from, to RunStatus) bool`、`RunIsTerminal`、`NodeCanTransition`、`NodeIsTerminal` | `STATE_MACHINE`、`runCanTransition`、`runIsTerminal`、`nodeCanTransition`、`nodeIsTerminal` |
 | `shortcuts.yaml` | —（只给前端） | `SHORTCUTS` |
+| `layout.yaml` | `LayoutTable`、`Layout` | `LAYOUT` |
 
-Go 侧按固定结构读这些 YAML，不认识的键报错；`authz_matrix.yaml` 里的动作、Op 种类、actor 必须是枚举里的值，状态机里的状态必须是 `RunStatus` / `NodeState` 的值，`shortcuts.yaml` 非空且每项必填 `id`、`keys`、`layer`、`label`、`group`（`id` 唯一、`layer ∈ {global, canvas, nest, composer}`、`keys` 符合 `W.02.04` §5.1 修饰键顺序与物理键语法、同层组合不冲突、不占 `U.13.04-R2` 保留键、非 `composer` 层单键不能 `in_input: true`），否则生成失败；`label` 在 `W.10` 文案表中的存在性由 `W.02.04`（`W0204-T2`）在写入 `shortcut.*` 文案时逐条校验。TS 侧照 YAML 原样输出（`as const`，键不转换，只有 `lib/protocol` 读它们，`W.04.04-R1`）。
+Go 侧按固定结构读这些 YAML，不认识的键报错；`authz_matrix.yaml` 里的动作、Op 种类、actor 必须是枚举里的值，状态机里的状态必须是 `RunStatus` / `NodeState` 的值，`shortcuts.yaml` 非空且每项必填 `id`、`keys`、`layer`、`label`、`group`（`id` 唯一、`layer ∈ {global, canvas, nest, composer}`、`keys` 符合 `W.02.04` §5.1 修饰键顺序与物理键语法、同层组合不冲突、不占 `U.13.04-R2` 保留键、非 `composer` 层单键不能 `in_input: true`），否则生成失败；`label` 在 `W.10` 文案表中的存在性由 `W.02.04`（`W0204-T2`）在写入 `shortcut.*` 文案时逐条校验。布局表也按固定结构严格读取：键必须恰好是 `node_w`、`node_w_sm`、`head`、`pad`、`row`、`widget`、`widget_area`、`groove`、`thumb`、`foot`、`grid`、`port`、`port_hit`、`snap_r`、`edge_hit`、`note_w`、`note_h`、`max_widgets`、`compact_types`、`tidy`、`place`；数值字段必须是非负整数，`compact_types` 不得重复，`tidy` 恰好含 `gap_x`、`gap_y`、`band`、`wrap_over`、`wrap_cols`，`place` 恰好含 `gap_x`、`gap_y`、`scan_max`。Go 输出为 `LayoutTable` 类型和 `Layout` 变量，TS 输出为 `LAYOUT` 常量，字段值保持 YAML 数值，不在生成物里写第二份常数。`go run ./tools/gen tokens` 与默认生成都必须校验布局表中 7 个令牌映射：`node_w`/`--hx-node-w`、`node_w_sm`/`--hx-node-w-sm`、`head`/`--hx-node-head`、`row`/`--hx-node-row`、`widget`/`--hx-node-widget`、`grid`/`--hx-grid`、`port`/`--hx-port`；CSS 值只允许带 `px`，去掉单位后必须与 YAML 整数完全相等，否则指出键名并失败。TS 侧照 YAML 原样输出（`as const`，键不转换，只有 `lib/protocol` 读它们，`W.04.04-R1`）。
 
-### 5.4 设计令牌、主题与图标（`P.09` K303）
-- 令牌与主题（`go run ./tools/gen tokens` 及默认 `go run ./tools/gen`）：读 `design/tokens.css` 与 `design/themes/{paper,graphite,whale}.css`，检查 4 套配色 × 明暗共 8 组全部定义 `U.03.05` §5 与 `U.03.01` 颜色令牌、主题文件不定义非颜色/阴影令牌（`U.03.05-R6`）、对比度满足 `U.03.05-R3`（`text-1..3`/`accent-strong`/`ok`/`danger`/`wait`/`model` 在 `bg-1`/`bg-2` ≥ 4.5:1，在 `bg-4` 上 `text-3` ≥ 4.0:1 其余 ≥ 4.5:1；`primary-fg` 在 `primary` ≥ 4.5:1；8 种 `type-*` 与 6 种 `mark-c1..c6` 在 `bg-3` ≥ 3.0:1）及 `accent` 与 `model` HSL 色相差 ≥ 35°（K303）；校验通过后生成 `web/src/styles/tokens.css`、`web/src/styles/themes.css`、`web/src/styles/themes.ts`。
+### 5.4 布局常数与向量资产（`P.09` K102、K293、K443）
+- 唯一源文件：`schema/builtin/layout.yaml`。它是严格 YAML 映射，字段集合和类型按 §5.3 固定；生成器不得静默忽略未知字段或缺省字段。
+- `tools/gen` 输出 Go `LayoutTable`（字段类型为 `int64`、`[]string`、嵌套 `LayoutTidy`、`LayoutPlace`）和导出变量 `Layout`；输出 TS `LAYOUT`，使用 `as const`，键保持 snake_case。`web/src/lib/protocol/index.ts` 转发 `LAYOUT`，其他前端代码只从该入口读取。
+- 默认 `go run ./tools/gen` 和 `go run ./tools/gen tokens` 都调用同一布局读取 / 校验函数；`tokens` 还读取 `design/tokens.css`，比较 `node_w`、`node_w_sm`、`head`、`row`、`widget`、`grid`、`port` 与 `--hx-node-w`、`--hx-node-w-sm`、`--hx-node-head`、`--hx-node-row`、`--hx-node-widget`、`--hx-grid`、`--hx-port`。CSS 值必须是带 `px` 的整数，去掉单位后逐项相等；错误必须指出 YAML 字段和令牌名。
+- `schema/examples/layout_vectors.json` 是跨前后端共享的布局输入 / 期望资产，由 C.14 只做 JSON 形状、名称唯一、字段完整和数值合法性检查；宽高、端口和控件结果的几何算法验收由 `W.06.10` 与 `E.17.02` 读取同一文件完成。每个向量至少包含 `name`、`def`、`node`、`expect`；`expect` 必须包含 `w`、`h`、`in`、`out`、`widgets`，数组元素为字符串，`w/h` 为非负整数。
+- 本修复不改变 `show_if_vectors.json` 的归属，不实现几何函数，不把 K299 的 `cause` 枚举提升合并进来。
+
+### 5.5 设计令牌、主题与图标（`P.09` K303）
+- 令牌与主题（`go run ./tools/gen tokens` 及默认 `go run ./tools/gen`）：读 `design/tokens.css` 与 `design/themes/{paper,graphite,whale}.css`，检查 4 套配色 × 明暗共 8 组全部定义 `U.03.05` §5 与 `U.03.01` 颜色令牌、主题文件不定义非颜色/阴影令牌（`U.03.05-R6`）、对比度满足 `U.03.05-R3`（`text-1..3`/`accent-strong`/`ok`/`danger`/`wait`/`model` 在 `bg-1`/`bg-2` ≥ 4.5:1，在 `bg-4` 上 `text-3` ≥ 4.0:1 其余 ≥ 4.5:1；`primary-fg` 在 `primary` ≥ 4.5:1；8 种 `type-*` 与 6 种 `mark-c1..c6` 在 `bg-3` ≥ 3.0:1）及 `accent` 与 `model` HSL 色相差 ≥ 35°（K303）；同时调用布局表校验，检查 `layout.yaml` 中 7 个与 CSS 令牌对应的整数值（比较前去掉 `px`）；校验通过后生成 `web/src/styles/tokens.css`、`web/src/styles/themes.css`、`web/src/styles/themes.ts`。
 - 图标表（`go run ./tools/gen icons` 及默认 `go run ./tools/gen`）：读 `design/icons/*.svg`、`design/icons/node/*.svg` 与 `schema/builtin/aliases.yaml`（13 个原子节点按别名换回中文名，`node/Extension.svg` 映射为 `扩展`）；检查 `U.08-R1`、`R4`（`viewBox="0 0 16 16"`、只允许 `path`/`circle`/`rect`/`line`/`polyline` 五种形状、禁止 `<script>`/`style`/`on*`/外链、非 `solid` 图标禁止颜色 `fill`），生成 `web/src/styles/icons.ts`（`IconShape`、`ICONS`、`IconName`、`ICON_FALLBACK`）。
-`messages.ts`：`ERRORS` 的键恰好是 `ApiErrorCode` 的全部取值，`ASSIGN` 的键恰好是 C1、C2、C4、C6、C8、C10（`G.16`），否则生成失败。
+- 布局常数（`go run ./tools/gen`）：读 `schema/builtin/layout.yaml`，按 §5.3 生成 `gen/tables.go` 的 `LayoutTable` / `Layout` 与 `web/src/lib/protocol/generated/tables.ts` 的 `LAYOUT`；`web/src/lib/protocol/index.ts` 必须转发 `LAYOUT`。布局数据是唯一来源，任何前端几何代码不写重复的布局数值。
+
 
 ## 6. 不允许
 - 手改任何生成文件（`G.02.05-R1`）。生成结果不满意时，改 schema 或改生成工具。
@@ -116,25 +125,29 @@ Go 侧按固定结构读这些 YAML，不认识的键报错；`authz_matrix.yaml
 3. CI 里 `make gen && git diff --exit-code` 通过。
 
 ### 实施卡
-- 要建 / 要改的文件：`tools/gen/main.go`、`tools/gen/`、`schema/builtin/aliases.yaml`、`schema/builtin/sse_control.yaml`、`schema/builtin/shortcuts.yaml`、`design/tokens.css`、`design/themes/paper.css`、`design/themes/graphite.css`、`design/themes/whale.css`、`design/icons/`、`gen/types.go`、`gen/union.go`、`gen/consts.go`、`gen/tables.go`、`web/src/lib/protocol/generated/types.ts`、`web/src/lib/protocol/generated/consts.ts`、`web/src/lib/protocol/generated/tables.ts`、`web/src/lib/protocol/generated/wire.ts`、`web/src/lib/protocol/index.ts`、`web/src/lib/i18n/generated/messages.ts`、`web/src/styles/tokens.css`、`web/src/styles/themes.css`、`web/src/styles/themes.ts`、`web/src/styles/icons.ts`、`web/eslint.config.js`
-- 说明：生成物由 `go run ./tools/gen` 产出并提交，不手写（`G.02.05-R1`）；`web/src/lib/protocol/index.ts` 只补转发 `SHORTCUTS`；`web/eslint.config.js` 只在生成物忽略列表加入 `src/styles/themes.ts`、`src/styles/icons.ts`（`P.09` K303）。
-- 不许碰的文件：`engine/`、`internal/`、`cmd/`、`schema/`、`tools/relay/`、`tools/build/`、`tools/schemacheck/`、`web/src/`
+- 要建 / 要改的文件：`tools/gen/main.go`、`tools/gen/generate.go`、`tools/gen/tables.go`、`tools/gen/tables_test.go`、`tools/gen/tokens.go`、`tools/gen/assets_test.go`、`schema/builtin/layout.yaml`、`schema/examples/layout_vectors.json`、`gen/tables.go`、`web/src/lib/protocol/generated/tables.ts`、`web/src/lib/protocol/index.ts`
+- 说明：本次只补布局源资产、布局表生成和布局令牌一致性校验；生成物由 `go run ./tools/gen` 产出并提交，不手写（`G.02.05-R1`）。`tools/gen/main.go` 的 `tokens` 子命令与默认生成路径共用布局校验；`web/src/lib/protocol/index.ts` 只新增 `LAYOUT` 转发，保留已有 `SHORTCUTS` 转发；`design/tokens.css` 只读校验，不改值。`layout_vectors.json` 只由本叶提供并校验结构，几何结果由 W.06.10 / E.17.02 使用同一资产验收。
+- 不许碰的文件：`engine/`、`internal/`、`cmd/`、`tools/relay/`、`tools/build/`、`tools/schemacheck/`、`schema/*.schema.json`、`schema/builtin/` 中除 `layout.yaml` 外的文件、`schema/examples/` 中除 `layout_vectors.json` 外的文件、`web/src/` 中除逐个列出的生成物和 `web/src/lib/protocol/index.ts` 外的文件、`design/tokens.css`、`gen/` 中除 `gen/tables.go` 外的文件。
 - 测试用例：
-  - `C14-T1 确定性`：对仓库的 schema 与 design 生成两次，逐字节相同；也和仓库里提交的生成物相同
-  - `C14-T2 往返`：`op_vectors.json`、`run_event_vectors.json`、`graph_event_vectors.json`、`session_event_vectors.json` 里全部合法的项，示例清单里全部合法的示例，`schema/builtin/` 的内置节点定义、类型、配方、角色卡：严格解码成生成的类型 → 联合解码（分支再编码也与原文相同）→ 编码，与原文语义相同；每个联合的每个分支至少覆盖一次（按 schema 里的分支名单逐个检查）
-  - `C14-T3 黄金文件`：`tools/gen/testdata/` 下一组固定的 schema（覆盖 §3 的每一行、两种联合、内联类型、`$ref` 到属性和 `#`），生成结果与黄金文件相同（`G.16-R5`；`-update` 重写黄金文件）
-  - `C14-T4 命名与拒绝`：字段名、常量名的换算（含缩写、`tool.L0`、`V09`）；`x_2`、`a__b`、类型重名、常量重名、根类型名没登记都生成失败
-  - `C14-T5 状态机`：生成的 `RunCanTransition` 6×6、`NodeCanTransition` 9×9 逐格与 `C.07` §2、§3.1 一致（期望表写在测试里），终态函数与 `terminal` 一致（`C.07` §7 验收 1）
-  - `C14-T6 字段映射表`：同名字段在不同类型里分别正确：`Node.params` 为 `"raw"`、`NodeDef.params` 为 `{map: {t: ParamDef}}`、`Mandate.overrides` 为 `{t: Overrides}`、`SubgraphRef.overrides` 为 `"raw"`、`Overrides.budget` 为结构而 `run.created` 的 `budget` 为 `"raw"`、`Message.usage` 为结构；映射的值不用转换时为 `"raw"`（`orchestrator_effort`、`decisions`、`id_map`）；`Op`、三条事件流是字段联合、`MessageBlock`、`MessageRef`、`Impl` 是整体联合，分支数与 schema 一致；testdata 的 schema 上 `$ref` 到属性、`$ref: "#"`、数组、映射各一例
-  - `C14-T7 数据表与文案`：`tables.go` 的数据与 YAML 一致；`authz_matrix.yaml` 里写一个不存在的动作时生成失败；`ERRORS` 少一个错误码、`ASSIGN` 多一条时生成失败
-  - `C14-T8 令牌与主题生成`：4 套配色 × 明暗 8 组合全部通过完整性、非颜色令牌禁止与 WCAG 对比度检查；反例（缺颜色令牌、主题含字号令牌、低对比度色值）生成失败
-  - `C14-T9 图标生成与校验`：`design/icons/` 与 `design/icons/node/` 72 个图标覆盖 `U.08` §2 全部名字，节点英文别名换回中文名；反例（非法 viewBox、含 `<script>`、含 `on*`、含 `style`、非法 `fill`、未允许元素）生成失败
-  - `C14-T10 快捷键表生成`：`schema/builtin/shortcuts.yaml` 全部项生成为 `SHORTCUTS`；反例（重复 `id`、非法 `layer`、空 `keys`）生成失败
+  - `C14-T1 确定性`：默认生成两次逐字节相同，并与仓库生成物相同（保留既有测试）。
+  - `C14-T2 往返`：既有 schema 联合往返测试继续通过，不改变既有向量（保留既有测试）。
+  - `C14-T3 黄金文件`：既有 testdata 黄金文件继续通过（保留既有测试）。
+  - `C14-T4 命名与拒绝`：既有命名和拒绝测试继续通过（保留既有测试）。
+  - `C14-T5 状态机`：既有状态机表测试继续通过（保留既有测试）。
+  - `C14-T6 字段映射表`：既有字段映射测试继续通过（保留既有测试）。
+  - `C14-T7 数据表与文案`：既有数据表和文案测试继续通过（保留既有测试）。
+  - `C14-T8 令牌与主题生成`：既有令牌、主题和图标资产测试继续通过（保留既有测试）。
+  - `C14-T9 图标生成与校验`：既有图标生成测试继续通过（保留既有测试）。
+  - `C14-T10 快捷键表生成`：既有快捷键表生成测试继续通过（保留既有测试）。
+  - `C14-T11 布局表严格解析`：合法 `layout.yaml` 生成 `gen.Layout` / TS `LAYOUT`；缺字段、未知字段、负数、重复 `compact_types`、`tidy` / `place` 子键缺失或多余时生成失败。
+  - `C14-T12 布局向量资产`：`layout_vectors.json` 每项有唯一 `name`、`def`、`node`、`expect`，`expect.w/h` 为非负整数、`in/out/widgets` 为字符串数组；缺字段、重复名称、非法类型或非法 JSON 时生成失败。
+  - `C14-T13 布局令牌一致性`：`tokens` 子命令和默认生成都检查 7 个布局令牌；任一 `--hx-node-*`、`--hx-grid`、`--hx-port` 不一致时失败，并指出 YAML 字段、CSS 令牌和两边数值。
 - 在其他叶子跑的测试用例（不算本叶子的完成条件）：
-  - TS 侧往返（R4）：`W.04.03`（复查 `W.04.03` 时写进它的实施卡）
-- 允许使用的依赖：标准库、`github.com/goccy/go-yaml`（`G.10` 已登记）
-- 禁止事项：`G.02.05` 全部
-- 完成标志：`relay check C.14` 七项通过；评审通过
+  - TS 侧往返（R4）：`W.04.03`。
+  - 布局向量的几何结果：`W.06.10`、`E.17.02`；本叶只提供共享资产和生成出口。
+- 允许使用的依赖：标准库、`github.com/goccy/go-yaml`（`G.10` 已登记）。
+- 禁止事项：`G.02.05` 全部；不得修改 `schema/*.schema.json`、不得手写生成物、不得把几何算法实现进生成器。
+- 完成标志：`relay check C.14` 七项通过；C14-T1–T13 通过；生成物无漂移；独立评审通过。
 
 ## 变更记录
 | 日期 | 变更 | 原因 |
@@ -147,3 +160,4 @@ Go 侧按固定结构读这些 YAML，不认识的键报错；`authz_matrix.yaml
 | 2026-11-24 | 状态改为"冻结"：第 5 片 squash 合并进代码仓库 `main`，提交 `209a9b940d6f17d5c03b87805c36770440ba7854`（`G.02.06-R21`） | `relay check` 七项通过；评审 9 条全部符合；按 `G.08-R3` 由验证者合并 |
 | 2026-11-26 | 按 K234 / K303 改回"已审"：补齐令牌/主题（`design/tokens.css`、`design/themes/*.css`）、图标（`design/icons/`）与快捷键表（`schema/builtin/shortcuts.yaml`）的生成与测试（`C14-T8`–`T10`） | 第 ⑨a 片 `m1-web-assets` 前置生成物落地；`P.09` K303 |
 | 2026-11-27 | 状态改回"冻结"：第 ⑨a 片 `m1-web-assets` squash 合并进代码仓库 `main`，提交 `dda3280ba7d936dfe7c2301abedb75f997013b55`（`G.02.06-R21`） | `relay slice` 与全量检查通过；三轮独立评审 22 条全部符合/已处理；Codex 合并并删分支 |
+| 2026-12-08 | 按 K443 重开为“已审”：补齐 `layout.yaml` / `layout_vectors.json`、`LayoutTable` / `Layout` / `LAYOUT` 生成、`tokens` 布局令牌一致性检查及 C14-T11–T13；C.14 只校验布局资产和生成出口，几何算法仍归 W.06.10 / E.17.02 | `P.09` K443；解除 W.06.10 的契约前置阻塞 |
