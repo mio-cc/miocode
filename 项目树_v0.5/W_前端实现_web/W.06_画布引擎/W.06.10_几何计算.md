@@ -7,7 +7,7 @@
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
 | 状态 | 已审 |
-| 素材 | 设07（端口位置、贝塞尔、命中测试）；demo `设计规范_v0.3/src/23_geom.js`（`L`、`nodeH`、`portPos`、`bez`、`bounds`、`nearestPort`）；demo v0.5 `37_nodes.js`（多行文本框行高 92）；`P.09` K102、K104、K443、K444 |
+| 素材 | 设07（端口位置、贝塞尔、命中测试）；demo `设计规范_v0.3/src/23_geom.js`（`L`、`nodeH`、`portPos`、`bez`、`bounds`、`nearestPort`）；demo v0.5 `37_nodes.js`（多行文本框行高 92）；`P.09` K102、K104、K443、K444、K446 |
 | 最后修改 | 2026-12-08 |
 
 ## 1. 职责
@@ -102,7 +102,7 @@ place: { gap_x: 72, gap_y: 36, scan_max: 50 }                          # U.05-R6
 ### 5.2 测试向量 `schema/examples/layout_vectors.json`
 ```json
 [{ "name": "Agent 默认", "def": "Agent", "node": { "params": {} },
-   "expect": { "w": 236, "h": 307, "in": ["context", "model", "prompt", "tools"], "out": ["result"], "widgets": ["rolecard", "instruction", "output_schema"] } }]
+   "expect": { "w": 236, "h": 359, "in": ["context", "model", "prompt", "role", "tools"], "out": ["result"], "widgets": ["rolecard", "instruction", "output_schema", "lifecycle"] } }]
 ```
 覆盖：13 个原子节点缺省、折叠、拖宽、提升参数、动态端口 0 / 3 / 9 个、`show_if` 为假、5 个常用参数（只显示 4 个）、容器节点（有缩略图）、多个入口的子图引用、未知类型。Go（`E.17.02` 的定坐标代码）和 TS（本文 `shape.test.ts`）跑同一组向量，结果必须相同（`U.05-R3`）。
 
@@ -140,7 +140,7 @@ collapsed：h = head
              + (thumb ? thumb : 0)
              + (foot ? foot : 0)
 ```
-例：Agent 缺省 4 个输入、3 个常用参数（角色卡、指令（area）、输出类型，`C.03.05-R5`）：38 + 6×2 + 4×24 + 13 + 28 + 92 + 28 = 307（§5.2 第一条）。
+例：Agent 缺省 5 个输入、4 个常用参数（角色卡、指令（area）、输出类型、生命周期，`C.03.05-R5`）：38 + 6×2 + 5×24 + 13 + 28 + 92 + 28 + 28 = 359（§5.2 第一条）。
 
 ### 6.3 `evalShowIf`
 只支持这几种写法（与 `C.03.05` 例子一致）：`key == 'v'`、`key != 'v'`、`key == 数字 / true / false`、`key`（为真）、`!key`，用 `&&`、`||` 连接（`&&` 优先，不支持括号）。`key` 取 `rec.params`，缺省取 `ParamDef.default`。不认识的表达式 → `true`（显示），并 `console.warn` 一次；服务端同时给出 V19 诊断（`C.03.05` §7）。
@@ -150,8 +150,8 @@ collapsed：h = head
 |---|---|
 | `pos(id)` | `ctx.live.get(id)`（拖动、整理布局动画中）?? 节点 / 便签的 `pos` |
 | `box(id)` | 节点：`{...pos, w, h}`；便签：`{...pos, w: size.w ?? L.noteW, h: size.h ?? L.noteH}` |
-| `portPos(ref, dir)` | `portPosOf(pos, shape, ref.port, dir)`：输入 `x = pos.x`，输出 `x = pos.x + w`；`y = pos.y + head + pad + index × row + row / 2`。折叠时 `y = pos.y + head / 2`，所有端口落在左右各一个汇总点上。端口不存在 → `null` |
-| `edgePath(id)` | 两端 `portPos` 都有 → `bezier(源输出, 目标输入)`；任一为 null → `null`（`W.06.04` §8 兜底） |
+| `portPos(ref, dir)` | 纯函数 `portPosOf(pos, shape, ref.port, dir)`：输入 `x = pos.x`，输出 `x = pos.x + w`；`y = pos.y + head + pad + index × row + row / 2`。折叠时 `y = pos.y + head / 2`，所有端口落在左右各一个汇总点上；`portPosOf` 的端口不存在 → `null`。公共 `Geom.portPos` 保持 `Pt` 返回类型，节点或端口不存在时退回对应节点边线中点。 |
+| `edgePath(id)` | 用原始 `portPosOf` 计算两端；两端都有坐标 → `bezier(源输出, 目标输入)`；任一为 `null` → `null`（`W.06.04` §8 兜底） |
 | `bounds(ids?)` | 不给 `ids`：当前层全部节点和便签的 `box` 并集；给了：只算这些节点。空 → `null` |
 | `query(r)` | 当前层与 `r` 相交的节点和便签 ID（调用方按 `model.nodes` / `model.notes` 区分）；数量 ≤ `GRID_INDEX_MIN` 时线性扫描，否则走网格 |
 | `nearestPort(c, p, r)` | `nearest`：平方距离最小且 `< r²` 的候选；同距离取先出现的 |
@@ -217,7 +217,7 @@ collapsed：h = head
   - `W0610-T7 控件`：5 个常用参数只取 4 个；被提升的参数不在控件里；`show_if` 为假的不在；`bind` 端口有连线 → `boundFrom` 为源节点
   - `W0610-T8 show_if`：在测试中直接内联四组表达式 `kind == '提示词'`、`a && !b`、`n == 3`、`x || y`，另测 `f(x)` 这类不认识的表达式 → true；不新建或读取不存在的共享 `show_if_vectors.json`（K445）。
   - `W0610-T9 sig`：只改显示名 → 同一个 `shape` 引用；加一个提升参数 → `sig` 变化；`setFoot` → `h` 加 26、`sig` 不变
-  - `W0610-T10 portPos`：标准节点第 3 个输入的 `y = pos.y + 38 + 6 + 2×24 + 12`；折叠时 `y = pos.y + 19`；不存在的端口 → null
+  - `W0610-T10 portPos`：标准节点第 3 个输入的 `y = pos.y + 38 + 6 + 2×24 + 12`；折叠时 `y = pos.y + 19`；纯函数 `portPosOf` 的不存在端口 → `null`；公共 `Geom.portPos` 对不存在节点或端口退回边线中点
   - `W0610-T11 贝塞尔`：`dx=400` → 偏移 180；`dx=60` → 48；`dx=−100` → 120；`mid` 与公式一致
   - `W0610-T12 拖动中`：`ctx.live` 有 a 的位置 → `pos(a)`、`portPos`、`edgePath` 用它
   - `W0610-T13 query`：600 节点（启用网格）与线性扫描结果相同（随机 100 个矩形）
@@ -235,3 +235,4 @@ collapsed：h = head
 | 2026-11-23 | `W0610-T8` 改为读共用用例 `schema/examples/show_if_vectors.json`（属性页 `W.07.03` 另有一份 `evalShowIf` 实现，两边跑同一组用例） | 第 8 棒；`P.09` K119 |
 | 2026-11-23 | §6.2 第 3 步：只有 `ref` 的子图引用的端口签名改为读目录 store 的 `libSigs`（原临时做法保留为加载前的过渡） | 第 9 棒写 `W.09.02`；`P.09` K104 收尾、K145 |
 | 2026-12-08 | K445：任务卡引用的共享 `show_if_vectors.json` 不存在，且 `schema_from` 运行期 ToolDef.schema 没有在本叶接口中暴露；T8/T17 改为内联 show_if 场景和已有 `schema_expand_vectors.json` 纯函数映射，协议数据值按 lint 例外处理 | `P.09` K445/Q84；前端实施复查 |
+| 2026-12-08 | K446：Agent 共享向量按当前冻结 NodeDef 更新为 5 个输入、4 个常用控件、`h=359`；`portPosOf` 缺失端口返回 `null`，公共 `Geom.portPos` 保持 `Pt` 签名并对缺失节点/端口返回边线中点，`edgePath` 继续按原始坐标判空 | `P.09` K446；关闭 Q85/Q86，统一纯函数与公共接口语义 |
