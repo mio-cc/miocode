@@ -38,9 +38,9 @@ func (m *Manager) Shutdown(ctx context.Context) error
 
 ## 5. 验收标准
 
-1. 阻塞执行器运行中调用 Shutdown，Shutdown 返回后执行器已被取消、Done 已关闭、持久化运行进入终态。
+1. 阻塞执行器运行中调用 Shutdown，Shutdown 返回后执行器已被取消、Done 已关闭；持久化运行保持 `running`，供下次启动按 B.01 §4 恢复。
 2. Shutdown 后 Start 被拒绝，不产生新的运行元数据和 `run.created`。
-3. Start 与 Shutdown 并发时，Shutdown 等待在途 Start 完成并等待对应句柄，不出现遗漏或数据竞争。
+3. Start 与 Shutdown 并发时，Shutdown 等待在途 Start 完成并等待对应句柄；关闭后的持久化运行仍保持 `running`，不出现遗漏或数据竞争。
 4. `go test -race` 在运行管理器包通过；不访问网络、不调用真实模型 API。
 
 ### 实施卡
@@ -49,9 +49,9 @@ func (m *Manager) Shutdown(ctx context.Context) error
 - 说明：`engine/engine.go` 只许把 Close 的运行等待段改为 `e.runs.Shutdown(ctx)`；`engine/run/manager.go` 只许增加 closing/在途计数、`Shutdown` 及 Start 的计数接缝；测试可在 `shutdown_test.go` 内注册阻塞执行器并包装 Store 事务制造并发窗口。`engine/run/start.go` 不改。
 - 不许碰的文件：`schema/`、`gen/`、`engine/run/start.go`、`engine/run/loop.go`、`engine/run/control.go`、`engine/run/run.go`、`tools/relay/`、`tools/ci/`、`tools/build/`
 - 测试用例：
-  - `E1608-T1 Shutdown 等待在飞运行`：阻塞执行器保持运行活动；Shutdown 后断言 Done 关闭、持久化运行终态
+  - `E1608-T1 Shutdown 等待在飞运行`：阻塞执行器保持运行活动；先停止派发后调用 Shutdown，断言执行器已取消、Done 已关闭且持久化运行保持 `running`，供下次启动恢复
   - `E1608-T2 Shutdown 拒绝新 Start`：无新运行记录、无 `run.created`，返回运行状态错误
-  - `E1608-T3 Start 与 Shutdown 并发`：Start 卡在事务提交后/句柄登记前，Shutdown 等待其登记和退出；`-race` 无竞争
+  - `E1608-T3 Start 与 Shutdown 并发`：Start 卡在事务提交后/句柄登记前，Shutdown 等待其登记和退出；断言句柄 Done 已关闭且持久化运行保持 `running`；`-race` 无竞争
 - 在其他叶子跑的测试用例（不算本叶子的完成条件）：
   - `E01-T6 关闭等在飞运行`：E.01.01 只登记调用关系，运行层修复片提供确定性实现
   - `B0600-T5` 的活动运行控制夹具：B.06.00 在本叶合并后把时序依赖改为阻塞执行器
