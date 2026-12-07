@@ -128,9 +128,9 @@ view.subscribe((s) => s.view, (nv) => engine.applyView(nv));      // 只有 stor
 5. 回放画布的平移缩放不影响主画布，也不写 localStorage。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/state/viewStore.ts`、`web/src/state/viewStore.test.ts`、`web/src/state/hooks.ts`
-  - 说明：`hooks.ts` 由 `W.03.05`（第 ⑩b 片）先建，本叶子排在它之后领取，只在该文件末尾追加 `useZoomPercent` 一个导出，不改、不重排其余内容（`G.02.06-R7`）。
-- 不许碰的文件：`web/src/canvas/`（引擎的 `fit`、`applyView` 在 `W.06.02`）、`web/src/lib/protocol/`、`web/src/state/` 的其他 store。
+- 要建 / 要改的文件：`web/src/state/viewStore.ts`、`web/src/state/viewStore.test.ts`
+  - 说明：`useZoomPercent` 沿用 `W.03.05` 已有的 `web/src/state/hooks.ts` 实现，本叶不改 `hooks.ts`。
+- 不许碰的文件：`web/src/canvas/`（引擎的 `fit`、`applyView` 在 `W.06.02`）、`web/src/lib/protocol/`、`web/src/state/` 中除上面列出的文件外的其他文件。
 - 函数签名：见 §4。
 - 测试用例（用内存 `Storage` 假实现和假时钟）：
   - `W0302-T1 内存恢复`：root 设视图 → `enterScope(A)` → `enterScope('root')` → 视图恢复，`needsFit=false`
@@ -152,3 +152,4 @@ view.subscribe((s) => s.view, (nv) => engine.applyView(nv));      // 只有 stor
 |---|---|---|
 | 2026-11-23 | 预览浮层不建 view store，`persist:false` 的例子改为回放画布、子图库预览 | `P.09` K103（第 7 棒） |
 | 2026-12-05 | 状态改为"已审"：第 ⑪ 片画布引擎（`W.06`）的 `types.ts` 直接依赖本叶子的 `View` 类型，排在 ⑩c `W.05` 之后、第 ⑪ 片的第一个叶子领取。实施卡按 R24 重写白名单行：`hooks.ts` 逐个写出并写明只追加 `useZoomPercent`，其余归 `W.03.05`。接口、行为、用例不变 | `P.09` K306、K289 |
+| 2026-12-08 | 修正实施卡：`useZoomPercent` 沿用 W.03.05 已实现的导出，移除 `hooks.ts` 白名单；不许碰范围改为 `web/src/state/` 中除本叶列出文件外的其他文件 | `P.09` K442；避免重复实现并使白名单符合实际归属 |
