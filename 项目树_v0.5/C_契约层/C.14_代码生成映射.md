@@ -125,9 +125,9 @@ Go 侧按固定结构读这些 YAML，不认识的键报错；`authz_matrix.yaml
 3. CI 里 `make gen && git diff --exit-code` 通过。
 
 ### 实施卡
-- 要建 / 要改的文件：`tools/gen/main.go`、`tools/gen/generate.go`、`tools/gen/tables.go`、`tools/gen/tables_test.go`、`tools/gen/tokens.go`、`tools/gen/assets_test.go`、`schema/builtin/layout.yaml`、`schema/examples/layout_vectors.json`、`gen/tables.go`、`web/src/lib/protocol/generated/tables.ts`、`web/src/lib/protocol/index.ts`
-- 说明：本次只补布局源资产、布局表生成和布局令牌一致性校验；生成物由 `go run ./tools/gen` 产出并提交，不手写（`G.02.05-R1`）。`tools/gen/main.go` 的 `tokens` 子命令与默认生成路径共用布局校验；`web/src/lib/protocol/index.ts` 只新增 `LAYOUT` 转发，保留已有 `SHORTCUTS` 转发；`design/tokens.css` 只读校验，不改值。`layout_vectors.json` 只由本叶提供并校验结构，几何结果由 W.06.10 / E.17.02 使用同一资产验收。
-- 不许碰的文件：`engine/`、`internal/`、`cmd/`、`tools/relay/`、`tools/build/`、`tools/schemacheck/`、`schema/*.schema.json`、`schema/builtin/` 中除 `layout.yaml` 外的文件、`schema/examples/` 中除 `layout_vectors.json` 外的文件、`web/src/` 中除逐个列出的生成物和 `web/src/lib/protocol/index.ts` 外的文件、`design/tokens.css`、`gen/` 中除 `gen/tables.go` 外的文件。
+- 要建 / 要改的文件：`tools/gen/main.go`、`tools/gen/generate.go`、`tools/gen/tables.go`、`tools/gen/tables_test.go`、`tools/gen/tokens.go`、`tools/gen/assets_test.go`、`schema/builtin/layout.yaml`、`schema/examples/layout_vectors.json`、`internal/app/assets/schema/builtin/layout.yaml`、`gen/tables.go`、`web/src/lib/protocol/generated/tables.ts`、`web/src/lib/protocol/index.ts`
+- 说明：本次只补布局源资产、布局表生成和布局令牌一致性校验；生成物由 `go run ./tools/gen` 产出并提交，不手写（`G.02.05-R1`）。`tools/gen/main.go` 的 `tokens` 子命令与默认生成路径共用布局校验；`web/src/lib/protocol/index.ts` 只新增 `LAYOUT` 转发，保留已有 `SHORTCUTS` 转发；`design/tokens.css` 只读校验，不改值。`layout_vectors.json` 只由本叶提供并校验结构，几何结果由 W.06.10 / E.17.02 使用同一资产验收。`internal/app/assets/schema/builtin/layout.yaml` 是 B.06.00 的同步副本，只允许逐字节复制 `schema/builtin/layout.yaml`，不改资产同步测试、嵌入代码或其他 `internal/` 文件。
+- 不许碰的文件：`engine/`、`internal/` 中除逐个列出的 `internal/app/assets/schema/builtin/layout.yaml` 外的文件、`cmd/`、`tools/relay/`、`tools/build/`、`tools/schemacheck/`、`schema/*.schema.json`、`schema/builtin/` 中除 `layout.yaml` 外的文件、`schema/examples/` 中除 `layout_vectors.json` 外的文件、`web/src/` 中除逐个列出的生成物和 `web/src/lib/protocol/index.ts` 外的文件、`design/tokens.css`、`gen/` 中除 `gen/tables.go` 外的文件。
 - 测试用例：
   - `C14-T1 确定性`：默认生成两次逐字节相同，并与仓库生成物相同（保留既有测试）。
   - `C14-T2 往返`：既有 schema 联合往返测试继续通过，不改变既有向量（保留既有测试）。
@@ -161,3 +161,4 @@ Go 侧按固定结构读这些 YAML，不认识的键报错；`authz_matrix.yaml
 | 2026-11-26 | 按 K234 / K303 改回"已审"：补齐令牌/主题（`design/tokens.css`、`design/themes/*.css`）、图标（`design/icons/`）与快捷键表（`schema/builtin/shortcuts.yaml`）的生成与测试（`C14-T8`–`T10`） | 第 ⑨a 片 `m1-web-assets` 前置生成物落地；`P.09` K303 |
 | 2026-11-27 | 状态改回"冻结"：第 ⑨a 片 `m1-web-assets` squash 合并进代码仓库 `main`，提交 `dda3280ba7d936dfe7c2301abedb75f997013b55`（`G.02.06-R21`） | `relay slice` 与全量检查通过；三轮独立评审 22 条全部符合/已处理；Codex 合并并删分支 |
 | 2026-12-08 | 按 K443 重开为“已审”：补齐 `layout.yaml` / `layout_vectors.json`、`LayoutTable` / `Layout` / `LAYOUT` 生成、`tokens` 布局令牌一致性检查及 C14-T11–T13；C.14 只校验布局资产和生成出口，几何算法仍归 W.06.10 / E.17.02 | `P.09` K443；解除 W.06.10 的契约前置阻塞 |
+| 2026-12-08 | 按 K444 补登记 B.06.00 资产同步副本 `internal/app/assets/schema/builtin/layout.yaml`：只允许逐字节复制新增的 `schema/builtin/layout.yaml`，不改资产测试、嵌入代码或其他 `internal/` 文件；C.14 叶子检查 ⑦ 的唯一失败由此解除 | `P.09` K444；沟通.md Q83；B.06.00 `TestAssetsCopyMatchesSource` |
