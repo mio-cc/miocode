@@ -164,3 +164,4 @@ Go 侧按固定结构读这些 YAML，不认识的键报错；`authz_matrix.yaml
 | 2026-12-08 | 状态改为“冻结”：修复片 `m1-layout-contract` squash 合并进代码仓库 `main`，合并提交 `ea6aa9a`（`G.02.06-R21`） | 片级 `relay slice`、独立评审和合并前 gates 全部通过；C14-T1–T13、资产副本和生成物检查均通过 |
 | 2026-12-08 | 按 K446 更新 `layout_vectors.json` 的 Agent 缺省向量，使其与当前冻结的 Agent NodeDef（5 个输入、4 个常用参数）一致；C.14 仍只校验资产结构，几何结果由 W.06.10 / E.17.02 验收 | `P.09` K446；关闭 W.06.10 Q85 的向量冲突，不改变布局算法或 NodeDef |
 | 2026-12-08 | 按 K447 统一 Agent 向量的控件顺序为生成 NodeDef map 的稳定键序 `instruction`、`lifecycle`、`output_schema`、`rolecard`；C.14 仍只校验资产形状，不改生成器或 NodeDef | `P.09` K447；关闭 W.06.10 T2 的顺序冲突 |
+| 2026-12-08 | 按 K448 重开修复片：同步 `layout_vectors.json` Agent widgets 为 `instruction`、`lifecycle`、`output_schema`、`rolecard`，不改 NodeDef、生成器或其他布局资产 | `P.09` K448；关闭 W.06.10 T2 资产顺序冲突 |
