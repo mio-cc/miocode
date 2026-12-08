@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 草稿 |
+| 状态 | 已审 |
 | 素材 | 设07（视图、网格、缩放）；设17 R1、R9；demo `设计规范_v0.3/src/24_render.js`（`renderView`、`animateView`、`fitTarget`）、`25_pointer.js`（`zoomAt`、`onWheel`）；demo v0.5 `40_tidy.js`（新的 `fitTarget`）；demo v0.4 `30_layout.js`（`lastLeft` 补偿）；`15_art.css`（点阵） |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-08 |
 
 ## 1. 职责
 画布的平移、缩放和视图过渡：把 `View {x, y, k}` 写到世界容器和背景上；处理滚轮、触控板、捏合；"适应画布""聚焦节点""把某处移进视口"的计算和动画；视口尺寸变化（侧栏收展）时的补偿；画布背景（点阵、光晕、颗粒、暗角、指针柔光）；每帧把视图写回 view store。
@@ -159,3 +159,8 @@ export function watchResize(ctx: EngineCtx, onResize: (size: { w: number; h: num
 - 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`、`@playwright/test`。
 - 禁止事项：`G.02.05` 全部（特别是 R23、R25）；另：不在帧任务里调用 `getComputedStyle` / `getBoundingClientRect`；不对节点逐个写位置来实现平移；不为了"视图同步"在每次 `pointermove` 时写 store；不写裸颜色、裸时长（时长从令牌读）。
 - 完成标志：`G.14` 全部条件；§10 六条验收通过。
+
+## 变更记录
+| 日期 | 变更 | 原因 |
+|---|---|---|
+| 2026-12-08 | 状态改为“已审”，开放至 M1-⑪b `m1-canvas-render`，片内顺序为第一个叶子 | K449；实施卡按 R24 核对，接口依赖 W.03.02、W.06.01 和已冻结几何/引擎基线 |
