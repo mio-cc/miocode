@@ -7,7 +7,7 @@
 | 上级 | C 契约层 |
 | 下级 | 无 |
 | 状态 | 已审 |
-| 素材 | 引01§4；`P.09` K102、K293、K443、K444、K446 |
+| 素材 | 引01§4；`P.09` K102、K293、K443、K444、K446、K447 |
 | 最后修改 | 2026-12-08 |
 
 ## 1. 职责
@@ -163,3 +163,4 @@ Go 侧按固定结构读这些 YAML，不认识的键报错；`authz_matrix.yaml
 | 2026-12-08 | 按 K443 重开为“已审”：补齐 `layout.yaml` / `layout_vectors.json`、`LayoutTable` / `Layout` / `LAYOUT` 生成、`tokens` 布局令牌一致性检查及 C14-T11–T13；C.14 只校验布局资产和生成出口，几何算法仍归 W.06.10 / E.17.02 | `P.09` K443；解除 W.06.10 的契约前置阻塞 |
 | 2026-12-08 | 状态改为“冻结”：修复片 `m1-layout-contract` squash 合并进代码仓库 `main`，合并提交 `ea6aa9a`（`G.02.06-R21`） | 片级 `relay slice`、独立评审和合并前 gates 全部通过；C14-T1–T13、资产副本和生成物检查均通过 |
 | 2026-12-08 | 按 K446 更新 `layout_vectors.json` 的 Agent 缺省向量，使其与当前冻结的 Agent NodeDef（5 个输入、4 个常用参数）一致；C.14 仍只校验资产结构，几何结果由 W.06.10 / E.17.02 验收 | `P.09` K446；关闭 W.06.10 Q85 的向量冲突，不改变布局算法或 NodeDef |
+| 2026-12-08 | 按 K447 统一 Agent 向量的控件顺序为生成 NodeDef map 的稳定键序 `instruction`、`lifecycle`、`output_schema`、`rolecard`；C.14 仍只校验资产形状，不改生成器或 NodeDef | `P.09` K447；关闭 W.06.10 T2 的顺序冲突 |

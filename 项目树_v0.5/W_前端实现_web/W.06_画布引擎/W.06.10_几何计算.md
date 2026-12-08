@@ -102,7 +102,7 @@ place: { gap_x: 72, gap_y: 36, scan_max: 50 }                          # U.05-R6
 ### 5.2 测试向量 `schema/examples/layout_vectors.json`
 ```json
 [{ "name": "Agent 默认", "def": "Agent", "node": { "params": {} },
-   "expect": { "w": 236, "h": 359, "in": ["context", "model", "prompt", "role", "tools"], "out": ["result"], "widgets": ["rolecard", "instruction", "output_schema", "lifecycle"] } }]
+   "expect": { "w": 236, "h": 359, "in": ["context", "model", "prompt", "role", "tools"], "out": ["result"], "widgets": ["instruction", "lifecycle", "output_schema", "rolecard"] } }]
 ```
 覆盖：13 个原子节点缺省、折叠、拖宽、提升参数、动态端口 0 / 3 / 9 个、`show_if` 为假、5 个常用参数（只显示 4 个）、容器节点（有缩略图）、多个入口的子图引用、未知类型。Go（`E.17.02` 的定坐标代码）和 TS（本文 `shape.test.ts`）跑同一组向量，结果必须相同（`U.05-R3`）。
 
@@ -140,7 +140,7 @@ collapsed：h = head
              + (thumb ? thumb : 0)
              + (foot ? foot : 0)
 ```
-例：Agent 缺省 5 个输入、4 个常用参数（角色卡、指令（area）、输出类型、生命周期，`C.03.05-R5`）：38 + 6×2 + 5×24 + 13 + 28 + 92 + 28 + 28 = 359（§5.2 第一条）。
+例：Agent 缺省 5 个输入、4 个常用参数（指令（area）、生命周期、输出类型、角色卡，`C.03.05-R5`）：38 + 6×2 + 5×24 + 13 + 28 + 92 + 28 + 28 = 359（§5.2 第一条）。
 
 ### 6.3 `evalShowIf`
 只支持这几种写法（与 `C.03.05` 例子一致）：`key == 'v'`、`key != 'v'`、`key == 数字 / true / false`、`key`（为真）、`!key`，用 `&&`、`||` 连接（`&&` 优先，不支持括号）。`key` 取 `rec.params`，缺省取 `ParamDef.default`。不认识的表达式 → `true`（显示），并 `console.warn` 一次；服务端同时给出 V19 诊断（`C.03.05` §7）。
@@ -236,3 +236,4 @@ collapsed：h = head
 | 2026-11-23 | §6.2 第 3 步：只有 `ref` 的子图引用的端口签名改为读目录 store 的 `libSigs`（原临时做法保留为加载前的过渡） | 第 9 棒写 `W.09.02`；`P.09` K104 收尾、K145 |
 | 2026-12-08 | K445：任务卡引用的共享 `show_if_vectors.json` 不存在，且 `schema_from` 运行期 ToolDef.schema 没有在本叶接口中暴露；T8/T17 改为内联 show_if 场景和已有 `schema_expand_vectors.json` 纯函数映射，协议数据值按 lint 例外处理 | `P.09` K445/Q84；前端实施复查 |
 | 2026-12-08 | K446：Agent 共享向量按当前冻结 NodeDef 更新为 5 个输入、4 个常用控件、`h=359`；`portPosOf` 缺失端口返回 `null`，公共 `Geom.portPos` 保持 `Pt` 签名并对缺失节点/端口返回边线中点，`edgePath` 继续按原始坐标判空 | `P.09` K446；关闭 Q85/Q86，统一纯函数与公共接口语义 |
+| 2026-12-08 | K447：Agent 共享向量的控件顺序按生成 NodeDef map 的稳定键序改为 `instruction`、`lifecycle`、`output_schema`、`rolecard`；高度、端口和几何算法不变 | `P.09` K447；关闭重基后 W0610-T2 顺序冲突 |
