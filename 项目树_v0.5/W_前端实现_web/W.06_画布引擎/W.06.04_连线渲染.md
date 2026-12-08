@@ -122,7 +122,8 @@ export function clearGhosts(ctx: EngineCtx): void;
 5. 读屏读到连线名称"{源} 的 {端口} 连到 {目标} 的 {端口}"（`U.16` §3）。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/core/render/edge.ts`、`edge.css`、`edge.test.ts`。
+- 要建 / 要改的文件：`web/src/canvas/core/render/edge.ts`、`edge.css`、`edge.test.ts`、`web/src/canvas/Canvas.tsx`。
+- 说明：`Canvas.tsx` 只允许追加 `createEdgeLayer` 导入及 `edges` 模块工厂到已存在的 `CanvasEngine` 模块组装对象；不改其他依赖、订阅或行为。
 - 不许碰的文件：`web/src/canvas/core/geom/`、`render/node.ts`、`render/pool.ts`、`interact/`、`runBridge.ts`、`web/src/state/`、`design/tokens.css`。
 - 函数签名：见 §4、§6.6。
 - 测试用例（jsdom，假 `geom`）：
@@ -148,3 +149,4 @@ export function clearGhosts(ctx: EngineCtx): void;
 |---|---|---|
 | 2026-12-08 | 状态改为“已审”，开放至 M1-⑪b `m1-canvas-render`，作为片内最后一个叶子 | K449；依赖已冻结的几何与 DOM 池、W.06.05 的 LOD 和 W.06.03 的节点元素约定均已核对 |
 | 2026-12-08 | W0604-T12 视觉用例移到 W.12 跨叶验收；本叶只保留 Vitest/jsdom 用例 | K450；Playwright 视觉基础设施归 W.12 |
+| 2026-12-08 | 实施卡加 `Canvas.tsx`，只许把本叶 `createEdgeLayer` 追加到画布模块工厂组装 | `P.09` K452；生产模块统一由 Canvas 入口传给 `CanvasEngine` |
