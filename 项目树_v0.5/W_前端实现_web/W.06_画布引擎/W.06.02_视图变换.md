@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 已审 |
+| 状态 | 冻结 |
 | 素材 | 设07（视图、网格、缩放）；设17 R1、R9；demo `设计规范_v0.3/src/24_render.js`（`renderView`、`animateView`、`fitTarget`）、`25_pointer.js`（`zoomAt`、`onWheel`）；demo v0.5 `40_tidy.js`（新的 `fitTarget`）；demo v0.4 `30_layout.js`（`lastLeft` 补偿）；`15_art.css`（点阵） |
-| 最后修改 | 2026-12-08 |
+| 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 画布的平移、缩放和视图过渡：把 `View {x, y, k}` 写到世界容器和背景上；处理滚轮、触控板、捏合；"适应画布""聚焦节点""把某处移进视口"的计算和动画；视口尺寸变化（侧栏收展）时的补偿；画布背景（点阵、光晕、颗粒、暗角、指针柔光）；每帧把视图写回 view store。
@@ -166,3 +166,4 @@ export function watchResize(ctx: EngineCtx, onResize: (size: { w: number; h: num
 |---|---|---|
 | 2026-12-08 | 状态改为“已审”，开放至 M1-⑪b `m1-canvas-render`，片内顺序为第一个叶子 | K449；实施卡按 R24 核对，接口依赖 W.03.02、W.06.01 和已冻结几何/引擎基线 |
 | 2026-12-08 | 叶内 Playwright 文件和 W0602-T13 移到 W.12 跨叶验收；本叶只保留 Vitest/jsdom 用例 | K450；当前前端测试脚本和浏览器基础设施仍是 W.12 的职责 |
+| 2026-12-09 | 状态改为“冻结”，登记代码合并提交 `4b2f024` | `m1-canvas-render` 通过精确范围 slice、独立交叉评审和 O.02 gates；O-1 按 K458 收口 |
