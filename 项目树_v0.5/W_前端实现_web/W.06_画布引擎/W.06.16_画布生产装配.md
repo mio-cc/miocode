@@ -6,7 +6,7 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 已审 |
+| 状态 | 冻结 |
 | 素材 | W.06 §4.4/§6.1、W.06.01、W.06.02、W.06.03、W.06.04、W.06.05、W.06.06、W.06.10；K459 |
 | 最后修改 | 2026-12-09 |
 
@@ -80,3 +80,4 @@ import { createViewport } from './core/view/viewport';
 |---|---|---|
 | 2026-12-09 | 新建并改为已审，独立修复片 m1-canvas-assembly | K459；生产入口缺 geom/pool/vp 和五份渲染 CSS，真实组合测试此前未覆盖 |
 | 2026-12-09 | nodes槽位在Canvas.tsx局部组合现有NodeLayer与NoteLayer，转发sync/dispose | Q102；便签层已实现但无人装配，仍限原两文件白名单，T1便签DOM验收不减少 |
+| 2026-12-09 | 状态改为“冻结”，登记代码合并提交 `bbd4ab7` | `m1-canvas-assembly` 精确范围 slice、O.02 gates 和交叉评审 14/0/0 全部通过 |
