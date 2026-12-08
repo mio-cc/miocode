@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 已审 |
+| 状态 | 冻结 |
 | 素材 | 设18 §5（`Canvas` 外壳只渲染一次、非 React 订阅、StrictMode 可重入）；设17 §9.2；demo `设计规范_v0.3/src/24_render.js`（`sync`、`resetDOM`）；`W.01` §3.3；`P.09` K103、K104 |
-| 最后修改 | 2026-12-05 |
+| 最后修改 | 2026-12-08 |
 
 ## 1. 职责
 画布引擎的"骨架"：`Canvas.tsx` 挂载与卸载、`CanvasEngine` 的构造 / 绑定文档 / 销毁、DOM 骨架、帧调度器、引擎事件与引擎命令、store 订阅的接线、换层的编排、帧任务的错误隔离；以及把引擎事件转给路由和面板的两个 React 文件。
@@ -189,4 +189,5 @@ export function createScene(root: HTMLDivElement, kind: CanvasKind, t: EngineDep
 | 2026-12-06 | Q41/K420：按 G.04.06 将骨架类名统一为 `hx-world__ui`、`hx-canvas__ui`；白名单增加 `web/src/lib/i18n/zh.ts`，只允许新增 `canvas.aria.root`、`canvas.aria.roledesc` 两个“画布”键，修复 W.06.02/W.06.07/W.06.13 的引用 | `P.09` K420；沟通.md Q41 |
 | 2026-12-06 | Q43/K421：`CanvasEngine` 增加可选 `modules?: Partial<ModuleFactories>`；按 §6.1 顺序组装已注入模块，缺失模块保持空操作并判空，测试用空实现覆盖组装与销毁 | `P.09` K421；沟通.md Q43 |
 | 2026-12-07 | K434/Q67：将 `boundDoc()` 纳入公共引擎签名；zh.ts 白名单明确 aria 与 hovercard 五键；mountSlot 的 minimap/nest 工厂接口分别预留 `mount(host)` / `mountCard(host)`，本叶未注入时仍为空操作；生产摇树证据由 W.11 验收 | `P.09` K434；沟通.md Q67 |
+| 2026-12-08 | 状态改为“冻结”：M1-⑪a `m1-canvas-core` squash 合并进代码仓库 `main`，提交 `8d8c8bd`（`G.02.06-R21`） | 片级验证、独立评审和合并前 gates 全部通过；W.06.01 与画布核心片一并合并 |
 | 2026-11-23 | §6.5 加性能构建里的帧阶段标记 | 第 10 棒写 `W.11`；`P.09` K168
