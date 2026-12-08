@@ -37,7 +37,7 @@ import { createPool } from './core/render/pool';
 import { createViewport } from './core/view/viewport';
 ```
 
-在已有 nodes、edges、lod 工厂组中追加 `geom: createGeom`、`pool: createPool`、`vp: createViewport`。实际创建顺序继续由 `MODULE_ORDER` 决定；不得用缺省空实现代替生产工厂。`createViewport` 内部已经创建 background、wheel、resize，本叶不重复安装它们。
+在已有 nodes、edges、lod 工厂组中追加 `geom: createGeom`、`pool: createPool`、`vp: createViewport`。nodes 槽位使用 Canvas.tsx 内的局部组合工厂：各创建一次现有 `createNodeLayer(ctx)` 与 `createNoteLayer(ctx)`（后者从 `./core/render/note` 导入），保留节点层全部方法，`sync(c)` 同时委托两层，`dispose()` 按相反顺序释放两层。便签为节点渲染模块所属子层，不新增 ModuleFactories 槽位，不修改 core 文件。实际创建顺序继续由 `MODULE_ORDER` 决定；不得用缺省空实现代替生产工厂。`createViewport` 内部已经创建 background、wheel、resize，本叶不重复安装它们。
 
 在 `Canvas.tsx` 中统一导入已有的 `./core/render/node.css`、`edge.css`、`note.css`、`widgets.css`、`lod.css`。`background.css` 已由 background 模块导入，不重复添加。生产 CSS 文件内容不改。
 
@@ -63,7 +63,7 @@ import { createViewport } from './core/view/viewport';
 ### 实施卡
 
 - 要建 / 要改的文件：`web/src/canvas/Canvas.tsx`、`web/src/canvas/Canvas.assembly.test.tsx`
-- 说明：Canvas.tsx 只追加三个已有模块工厂的 import/注入和五份 CSS import；不改现有事件转发、Provider、store 绑定或 props 语义。全部测试夹具与回归放在新增测试文件，既有测试不改。
+- 说明：Canvas.tsx 只追加三个已有基础模块工厂的 import/注入、五份 CSS import，以及 §4 的节点/便签局部组合工厂（sync/dispose委托）；不改现有事件转发、Provider、store绑定或props语义。全部测试夹具与回归放在新增测试文件，既有测试不改。
 - 不许碰的文件：`web/src/canvas/core/`、`web/src/state/`、`web/src/ops/`、`web/src/lib/protocol/`、`schema/`、`gen/`、`tools/`、`web/package.json`、`web/vitest.config.ts`、`web/src/canvas/Canvas.test.tsx`
 - 测试用例（Vitest/jsdom；假时钟、假 rAF、假 ResizeObserver，真实 Canvas 与模块）：
   - `W0616-T1 生产组合渲染`：生产 Canvas 绑定两个节点、一条连线和一张便签；有对应 ID 的 DOM、节点位置与文档坐标一致、连线 d 非空；不 mock CanvasEngine/六个工厂
@@ -79,3 +79,4 @@ import { createViewport } from './core/view/viewport';
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-09 | 新建并改为已审，独立修复片 m1-canvas-assembly | K459；生产入口缺 geom/pool/vp 和五份渲染 CSS，真实组合测试此前未覆盖 |
+| 2026-12-09 | nodes槽位在Canvas.tsx局部组合现有NodeLayer与NoteLayer，转发sync/dispose | Q102；便签层已实现但无人装配，仍限原两文件白名单，T1便签DOM验收不减少 |
