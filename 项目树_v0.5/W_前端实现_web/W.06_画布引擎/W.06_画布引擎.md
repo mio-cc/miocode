@@ -5,15 +5,15 @@
 | 编号 | W.06 |
 | 类型 | 实施 |
 | 上级 | W 前端实现 web/ |
-| 下级 | W.06.01 引擎生命周期、W.06.02 视图变换、W.06.03 节点渲染、W.06.04 连线渲染、W.06.05 LOD 与视口裁剪、W.06.06 DOM 池、W.06.07 选择与拖动、W.06.08 连线交互、W.06.09 键盘交互、W.06.10 几何计算、W.06.11 自动布局、W.06.12 小地图、W.06.13 嵌套子图、W.06.14 幽灵节点与提议渲染、W.06.15 运行状态渲染 |
+| 下级 | W.06.01 引擎生命周期、W.06.02 视图变换、W.06.03 节点渲染、W.06.04 连线渲染、W.06.05 LOD 与视口裁剪、W.06.06 DOM 池、W.06.07 选择与拖动、W.06.08 连线交互、W.06.09 键盘交互、W.06.10 几何计算、W.06.11 自动布局、W.06.12 小地图、W.06.13 嵌套子图、W.06.14 幽灵节点与提议渲染、W.06.15 运行状态渲染、W.06.16 画布生产装配 |
 | 状态 | 草稿 |
 | 素材 | 设07、设08、设09、设17（§1–§6、§9）；demo `设计规范_v0.3/src/23_geom.js`、`24_render.js`；demo v0.5（v0.5.11）`25_pointer.js`、`29_nest.js`、`37_nodes.js`、`40_tidy.js`、`14_nodes.css`、`15_art.css`；`P.09` K94–K101、K102–K110 |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 `web/src/canvas/`：显示和编辑图的命令式引擎 `CanvasEngine`。它把 graph / view / run / model store 的内容画成 DOM（世界容器、节点、便签、连线、叠加层），处理画布上的指针、滚轮、键盘和拖放，把用户的修改交给 `OpsApi`（`W.05`），把需要 React 处理的请求（菜单、快速添加、属性页、进入子图的路由）发到引擎事件上。平移、缩放、拖动、运行状态更新期间 React 提交为 0（`U.17-R10`）。
 
-本文把 15 个叶子的分工、目录、共用类型、模块之间的接口、每帧的处理顺序一次定下来；叶子只细化本文，不另起接口。
+本文把 16 个叶子的分工、目录、共用类型、模块之间的接口、每帧的处理顺序一次定下来；叶子只细化本文，不另起接口。W.06.16 单独负责生产入口对已实现模块的装配修复。
 
 ## 2. 不做什么
 | 不做 | 归谁 |
@@ -242,6 +242,7 @@ export type ThumbPainter = { paint(cv: HTMLCanvasElement, src: { model: GraphMod
 - `NodeShape` 的端口类型：声明里是 `$T` 的端口取 `OpsApi.portTypes(scope)` 的推断结果（`W.05` §4.1，`P.09` K99），推断不到为声明值；显示类别按 `C.04.01-R4`。`firstFit` 用 `OpsApi.fits(src, dst)`（同样是 K99 新增）判断两个数据类型能不能接。
 - 模块用工厂创建：`createXxx(ctx): Xxx & { dispose(): void }`，由 `engine.ts` 按 §6.1 的顺序组装；`minimap` 工厂额外提供 `mount(host): () => void`，`nest` 工厂额外提供 `mountCard(host): () => void`，分别由 `cmd.mountSlot('minimap'|'nestCard', host)` 转交；模块之间不互相 import 实现文件，只用 `EngineCtx` 上的接口。
 - 构造函数第三个参数 `modules?: Partial<ModuleFactories>` 是各叶子模块工厂的唯一注入点（`W.06.01` 定义）。未提供的工厂对应的 `EngineCtx` 字段为空，调用方须判空并按空操作处理；测试可注入空实现验证组装顺序和销毁行为。
+- 生产入口不得遗漏已经实现的基础模块：`Canvas.tsx` 必须注入 geom、pool、vp、lod、nodes、edges，按 MODULE_ORDER 创建，并加载 node/edge/note/widgets/lod 样式。该接线与真实组合回归归 `W.06.16`（K459）；viewport内部已有background/wheel/resize，不重复构造。后续交互工厂按各自叶子白名单逐一追加。
 
 ## 5. 数据结构
 - 协议类型只从 `@/lib/protocol` 导入；store 状态类型从 `@/state/*` 导入类型（`W.01-R6`）。
@@ -358,7 +359,7 @@ URL 变化 → 工作区 `setLocation` → view `enterScope(scope)` → 引擎�
 | 内存 | 反复创建、删除 200 节点 10 次，堆不持续增长 |
 
 ## 10. 验收标准
-1. 15 个叶子的验收全部通过。
+1. 16 个叶子的验收全部通过。
 2. 200 节点、300 连线的基准图上：平移 1 秒、滚轮缩放 1 秒、拖动节点 1 秒、拖线 1 秒、框选 1 秒，Performance 录制无掉帧段、无 > 50ms 长任务、无强制同步布局，React Profiler 提交次数为 0（`Q.08`、`W.11`）。
 3. 主画布与回放画布（或子图库预览）同时存在：两个引擎互不影响，关闭后没有残留监听（`W0601-T8`）。
 4. ESLint：`canvas/core/` 下 import `react` 或 `@/ops/queue` 报错（`W.01` §4）。
@@ -367,6 +368,7 @@ URL 变化 → 工作区 `setLocation` → view `enterScope(scope)` → 引擎�
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-09 | K459：新增W.06.16生产装配修复叶，明确Canvas入口必须注入已交付基础模块并加载渲染CSS | ⑪c开放前真实生产路径核对发现geom/pool/vp及样式入口缺失，不通过修改模块算法修补接线 |
 | 2026-11-23 | 首版：目录、共用类型、模块接口、帧阶段、订阅表 | 第 6 棒；`P.09` K94–K101 |
 | 2026-11-23 | `CanvasKind` 去掉 `peek`（预览浮层是 canvas 简化图）；接口补 `CanvasKeys.overlay`、`PointerApi.last`、`DragApi.moveBy` 的 `groupId`、`Geom.forModel`、`NestApi.docSwitched`、`cmd.exec`、`tree.locate`；§6.2 `patch` 阶段加 W.06.14；§6.4 第 2 步补 `runBridge.resync`、`ghost.sync`；R2、R10 措辞 | 第 7 棒写 `W.06.09`–`W.06.15`；`P.09` K103–K105 |
 | 2026-11-23 | §4.2 `addNode` 的 `d` 加 `meta`；新增引擎命令 `addNote` | 第 8 棒写 `W.07.02`、`W.07.11`；`P.09` K111、K114 |
