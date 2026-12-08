@@ -8,7 +8,7 @@
 | 下级 | W.12.01 ESLint 测试资源降峰修复 |
 | 状态 | 冻结 |
 | 素材 | 引12（只作参考）；`G.06.04` §1；`U.20`；设计规范 v0.3 `test_core.js`、`test_smoke.js`、`check_syntax.js` 与 `U.20` 补充第 1 条（只靠 Node 假 DOM 冒烟测试的教训）；`P.09` K172–K176、K300 |
-| 最后修改 | 2026-12-07 |
+| 最后修改 | 2026-12-08 |
 
 ## 1. 职责
 前端测试怎么落地：`web/tests/` 的目录与命令；Vitest 的配置（环境分配、两个时区、测试启动文件）；共用测试工具 `web/tests/kit/`（各叶子共用的假对象、组件渲染、共用测试向量的读取）；自定义 lint 规则的测试；端到端测试的运行方式（启动真实 `anydoor --fake-llm`、准备数据、网络隔离、浏览器矩阵）；视觉回归（截图矩阵、基础组件陈列页、截图基线和更新规则）；测试编号的写法与核对；CI 用到的命令和产物。
@@ -279,6 +279,10 @@ export const tag: { chromiumOnly(reason: string): string };   // 只在 Chromium
   - `W12-T14 端到端夹具`：第 ⑫ 片 `W.12`（端到端与 `anydoor --fake-llm` 汇合时）
   - `W12-T15 视觉`：第 ⑫ 片 `W.12`（`W.08` 基础组件陈列页与主题生成物落地后）
   - `W12-T16 类型约束`：第 ⑩ 片 `W.04.01` / `W.03.05`（假对象全部就位后）
+  - `W0602-T13 画布视图端到端`：第⑪b 片 W.06.02 提供实现，第⑫片 W.12 在 Playwright 基础设施完成后验收。
+  - `W0605-T12 画布 LOD 视觉`：第⑪b 片 W.06.05 提供实现，第⑫片 W.12 在 Playwright 视觉基础设施完成后验收。
+  - `W0603-T17 节点视觉`：第⑪b 片 W.06.03 提供实现，第⑫片 W.12 在 Playwright 视觉基础设施完成后验收。
+  - `W0604-T12 连线视觉`：第⑪b 片 W.06.04 提供实现，第⑫片 W.12 在 Playwright 视觉基础设施完成后验收。
 - 允许使用的依赖：§4.5 及主线按上报单登记进 `G.10` §3.4 与 `tools/deps/allow.txt` 的前端开发依赖（`react`、`react-dom`、`vite`、`typescript`、`eslint`、`typescript-eslint`、`eslint-plugin-react-hooks`、`eslint-plugin-react-refresh`、`stylelint`、`prettier`、`vitest`、`jsdom`、`ajv`、`@vitejs/plugin-react`、`@types/react`、`@types/react-dom`、`@types/node`、`@eslint/js`、`globals`）。
 - 禁止事项：`G.02.05` 全部（特别是 R1、R4、R28、R30、R34）；另：不引入未登记测试库；单元测试不连外部网络；不在测试里写固定等待时间；不为了通过而放宽或跳过测试。
 - 完成标志：`G.14` 全部条件；本片测试用例全部通过，`pnpm -C web lint`、`pnpm -C web test`、`pnpm -C web build` 与 `go run ./tools/relay check W.12` 全部通过。
@@ -291,3 +295,4 @@ export const tag: { chromiumOnly(reason: string): string };   // 只在 Chromium
 | 2026-11-26 | 状态改为"冻结"：M1 第 ⑧ 片 `m1-web-base` squash 合并进代码仓库 `main`，提交 `946ea537a25e22e9d2c18962aa659abab71613ef`（`G.02.06-R21`） | 独立交叉评审与复核通过（`docs/relay/m1-web-base.review.md`）；Codex 合并推送 |
 | 2026-12-05 | §6.4 写明 `hx/no-bare-store` 的占位断言已由 `W.03.05` 翻转；`W12-T13` 写明单条超时 60 秒（不是计时断言，整套测试并行时默认的 5 秒不够）。实施卡和代码不变，状态仍是冻结 | `P.09` K296 ④、K404 ① |
 | 2026-12-07 | 新增下级 `W.12.01`：仅调整 Vitest 测试项目编排，把会启动 ESLint 的测试文件放进串行资源组；不删除测试、不改断言、不放宽默认超时 | `P.09` K440/Q81；本机整片门禁的 ESLint 并发超时 |
+| 2026-12-08 | 接收 M1-⑪b 的四项跨叶浏览器验收编号：W0602-T13、W0605-T12、W0603-T17、W0604-T12；当前 W.12 仍只登记验收归属，不提前实现 Playwright 基础设施 | `P.09` K450；四个渲染叶子当前只完成 Vitest/jsdom，浏览器与截图基础设施仍归第⑫片 |

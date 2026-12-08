@@ -107,7 +107,7 @@ export function createCull(ctx: EngineCtx): Pick<LodApi, 'visible' | 'culling' |
 5. 拖动一个节点到视口边缘外再拖回来：节点一直可见。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/core/render/lod.ts`、`lod.css`、`cull.ts`、`lod.test.ts`、`cull.test.ts`；`web/tests/visual/canvas-lod.spec.ts`。
+- 要建 / 要改的文件：`web/src/canvas/core/render/lod.ts`、`lod.css`、`cull.ts`、`lod.test.ts`、`cull.test.ts`。
 - 不许碰的文件：`render/node.ts`、`render/edge.ts`（只用它们的元素和类名约定）、`geom/`、`view/`、`web/src/state/`、`design/tokens.css`。
 - 函数签名：见 §4。
 - 测试用例：
@@ -122,12 +122,14 @@ export function createCull(ctx: EngineCtx): Pick<LodApi, 'visible' | 'culling' |
   - `W0605-T9 onReveal`：平移后 3 个节点变为可见 → `onReveal` 收到这 3 个
   - `W0605-T10 钉住`：`pin([a])` 后 a 在视口外也不被裁剪；释放后下一次裁剪生效
   - `W0605-T11 频率`：连续平移 40 帧 → 裁剪执行 10 次；停下 80ms 后再 1 次
-  - `W0605-T12 视觉`：§10 验收 1、2（Playwright 截图，浅色 / 深色）
-- 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`、`@playwright/test`。
+- 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`。
 - 禁止事项：`G.02.05` 全部（特别是 R23、R25）；另：缩放过程中不切换级别、不写 `--_inv`；不用 `display: none` 隐藏节点或节点内的元素；不在裁剪时删除或重建节点元素。
-- 完成标志：`G.14` 全部条件；§10 五条验收通过。
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `W0605-T12 视觉`：§10 验收 1、2；由第⑫片 W.12 的 Playwright 视觉基础设施在真实浏览器中验收。
+- 完成标志：`G.14` 全部条件；本叶测试用例全部通过；跨叶视觉验收由 W.12 完成。
 
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-08 | 状态改为“已审”，开放至 M1-⑪b `m1-canvas-render`，排在 W.06.02 之后 | K449；依赖 W.06.02 的 `onSettle`、W.06.10 几何查询和 W.06.03/W.06.04 元素约定均已核对 |
+| 2026-12-08 | W0605-T12 视觉用例移到 W.12 跨叶验收；本叶只保留 Vitest/jsdom 用例 | K450；Playwright 视觉基础设施归 W.12 |

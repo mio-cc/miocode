@@ -198,7 +198,7 @@ div.hx-node[data-node-id][role=group][tabindex=-1][aria-label]
 6. 便签里写 `<img src=x onerror=…>`：按纯文本显示，不执行。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/core/render/node.ts`、`node.css`、`widgets.ts`、`widgets.css`、`note.ts`、`note.css`，以及 `node.test.ts`、`widgets.test.ts`、`note.test.ts`；`web/tests/visual/canvas-nodes.spec.ts`（13 种节点 × 浅色 / 深色截图）。
+- 要建 / 要改的文件：`web/src/canvas/core/render/node.ts`、`node.css`、`widgets.ts`、`widgets.css`、`note.ts`、`note.css`，以及 `node.test.ts`、`widgets.test.ts`、`note.test.ts`。
 - 不许碰的文件：`web/src/canvas/core/geom/`（只调用 `geom`）、`render/pool.ts`、`render/edge.ts`、`render/lod.ts`、`web/src/state/`、`web/src/ops/`、`design/tokens.css`（缺令牌时上报，不自己加）。
 - 函数签名：见 §4。
 - 测试用例（jsdom；假 `geom`、假 `ops`、假 `thumbs`）：
@@ -217,18 +217,16 @@ div.hx-node[data-node-id][role=group][tabindex=-1][aria-label]
   - `W0603-T13 提示词变量提示`：编辑中加了 `{{c}}` → 显示"失焦后更新变量端口"；删回原样 → 提示消失
   - `W0603-T14 角标与锁`：`origin.actor.kind='model'` 有角标、悬停 400ms 发 `hovercard.open`；`lock='frozen'` → `is-frozen`
   - `W0603-T15 便签`：Markdown 子集渲染；`javascript:` 链接按文本显示；`<script>` 按文本显示；双击编辑、失焦 `dispatch(update_note)`
-  - `W0603-T16 不用 innerHTML`：源码中 `render/` 下没有对 `innerHTML` 赋值（lint 规则 `no-restricted-properties`）
-  - `W0603-T17 视觉`：§10 验收 1、2、4（Playwright 截图，`W.12`）
-- 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`、`@playwright/test`。
+  - `W0603-T16 不用 innerHTML`：扫描 `web/src/canvas/core/render/` 源码，断言不存在 `innerHTML` 赋值或调用；不依赖修改 ESLint 配置。
+- 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`。
 - 禁止事项：`G.02.05` 全部（特别是 R6、R9、R23、R26）；另：不对任何元素写 `innerHTML`；不在帧任务里读布局（下拉锚点只在点击时读一次）；不在节点上显示"高级"参数；不为某个节点类型名写渲染以外的特殊逻辑；不在节点上直接调用审批、运行接口（只发 `node.action`）。
-- 完成标志：`G.14` 全部条件；§10 六条验收通过。
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `W0603-T17 视觉`：§10 验收 1、2、4；由第⑫片 W.12 的 Playwright 视觉基础设施在真实浏览器中验收。
+- 完成标志：`G.14` 全部条件；本叶测试用例全部通过；跨叶视觉验收由 W.12 完成。
 
-## 变更记录
-| 日期 | 变更 | 原因 |
-|---|---|---|
-| 2026-12-08 | 状态改为“已审”，开放至 M1-⑪b `m1-canvas-render`，排在 W.06.05 之后 | K449；依赖已冻结的几何、DOM 池和 W.06.05 的 LOD 类约定，实施卡白名单与编号按 R24 核对 |
-## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-11-23 | 运行中旋转弧的时长写成令牌 `--hx-t-spin` | 第 9 棒写 `W.08`；`P.09` K124 |
 | 2026-11-23 | 控件名与推断规则改为 `C.03.02` §4（查 `WIDGET_MAP`），与右栏一致 | `P.09` K212 |
+| 2026-12-08 | 状态改为“已审”，开放至 M1-⑪b `m1-canvas-render`，排在 W.06.05 之后 | K449；依赖已冻结的几何、DOM 池和 W.06.05 的 LOD 类约定，实施卡白名单与编号按 R24 核对 |
+| 2026-12-08 | W0603-T17 视觉用例移到 W.12 跨叶验收；W0603-T16 改为当前源码目录的 `innerHTML` 静态扫描；本叶只保留 Vitest/jsdom 用例 | K450；不新增不存在的 ESLint 规则，Playwright 视觉基础设施归 W.12 |

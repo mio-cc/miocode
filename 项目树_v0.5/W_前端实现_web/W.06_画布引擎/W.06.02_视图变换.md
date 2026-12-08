@@ -139,7 +139,7 @@ export function watchResize(ctx: EngineCtx, onResize: (size: { w: number; h: num
 6. 200 节点图上连续平移、缩放 5 秒：60fps，React 提交 0 次，localStorage 只在停下后写一次（与 `W0302-T4` 联合）。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/core/view/viewport.ts`、`fit.ts`、`wheel.ts`、`animate.ts`、`background.ts`、`background.css`、`resize.ts`，以及各自的 `*.test.ts`；`web/tests/e2e/canvas-view.spec.ts`。
+- 要建 / 要改的文件：`web/src/canvas/core/view/viewport.ts`、`fit.ts`、`wheel.ts`、`animate.ts`、`background.ts`、`background.css`、`resize.ts`，以及各自的 `*.test.ts`。
 - 不许碰的文件：`web/src/state/viewStore.ts`（只调用它的 action）、`web/src/shell/layout.ts`（`fitInsets` 由外壳算）、`web/src/canvas/core/` 下其他叶子的目录、`design/tokens.css`。
 - 函数签名：见 §4。
 - 测试用例：
@@ -155,12 +155,14 @@ export function watchResize(ctx: EngineCtx, onResize: (size: { w: number; h: num
   - `W0602-T10 令牌解析`：`parseMs('380ms')=380`、`parseMs('.2s')=200`、`parseEase('cubic-bezier(0.2,0.8,0.2,1)')(0.5)` 与数值解一致（误差 < 0.001）
   - `W0602-T11 预览关闭`：预览打开时滚轮 → `nest.closePeek` 先被调用
   - `W0602-T12 文本框滚轮`：目标在 `[data-ctl="area"]` 里 → 不缩放、不 `preventDefault`
-  - `W0602-T13 端到端`：§10 验收 1、3、4、6（Playwright）
-- 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`、`@playwright/test`。
+- 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`。
 - 禁止事项：`G.02.05` 全部（特别是 R23、R25）；另：不在帧任务里调用 `getComputedStyle` / `getBoundingClientRect`；不对节点逐个写位置来实现平移；不为了"视图同步"在每次 `pointermove` 时写 store；不写裸颜色、裸时长（时长从令牌读）。
-- 完成标志：`G.14` 全部条件；§10 六条验收通过。
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `W0602-T13 端到端`：§10 验收 1、3、4、6；由第⑫片 W.12 的 Playwright 基础设施在真实浏览器中验收。
+- 完成标志：`G.14` 全部条件；本叶测试用例全部通过；跨叶浏览器验收由 W.12 完成。
 
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-08 | 状态改为“已审”，开放至 M1-⑪b `m1-canvas-render`，片内顺序为第一个叶子 | K449；实施卡按 R24 核对，接口依赖 W.03.02、W.06.01 和已冻结几何/引擎基线 |
+| 2026-12-08 | 叶内 Playwright 文件和 W0602-T13 移到 W.12 跨叶验收；本叶只保留 Vitest/jsdom 用例 | K450；当前前端测试脚本和浏览器基础设施仍是 W.12 的职责 |

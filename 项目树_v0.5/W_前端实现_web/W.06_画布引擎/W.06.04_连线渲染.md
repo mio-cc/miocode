@@ -122,7 +122,7 @@ export function clearGhosts(ctx: EngineCtx): void;
 5. 读屏读到连线名称"{源} 的 {端口} 连到 {目标} 的 {端口}"（`U.16` §3）。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/core/render/edge.ts`、`edge.css`、`edge.test.ts`；`web/tests/visual/canvas-edges.spec.ts`。
+- 要建 / 要改的文件：`web/src/canvas/core/render/edge.ts`、`edge.css`、`edge.test.ts`。
 - 不许碰的文件：`web/src/canvas/core/geom/`、`render/node.ts`、`render/pool.ts`、`interact/`、`runBridge.ts`、`web/src/state/`、`design/tokens.css`。
 - 函数签名：见 §4、§6.6。
 - 测试用例（jsdom，假 `geom`）：
@@ -137,12 +137,14 @@ export function clearGhosts(ctx: EngineCtx): void;
   - `W0604-T9 端口不存在`：`edgePath` 返回 null → `is-bad` 虚线兜底
   - `W0604-T10 预览`：`preview(a, b, 'bad', 'gen')` → 预览路径可见、红色虚线类；`preview(null)` → 隐藏
   - `W0604-T11 可访问名称`：`aria-label` 为"执行者 的 结果 连到 验收者 的 上下文"格式
-  - `W0604-T12 视觉`：§10 验收 1、3（Playwright 截图）
-- 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`、`@playwright/test`。
+- 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`。
 - 禁止事项：`G.02.05` 全部（特别是 R23、R25）；另：不给连线用 `filter`；不在拖动中重画全部连线；不按运行状态改连线颜色；不为每条连线单独绑定事件监听（事件由 `W.06.07`、`W.06.08` 在根元素上委托处理）。
-- 完成标志：`G.14` 全部条件；§10 五条验收通过。
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `W0604-T12 视觉`：§10 验收 1、3；由第⑫片 W.12 的 Playwright 视觉基础设施在真实浏览器中验收。
+- 完成标志：`G.14` 全部条件；本叶测试用例全部通过；跨叶视觉验收由 W.12 完成。
 
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-08 | 状态改为“已审”，开放至 M1-⑪b `m1-canvas-render`，作为片内最后一个叶子 | K449；依赖已冻结的几何与 DOM 池、W.06.05 的 LOD 和 W.06.03 的节点元素约定均已核对 |
+| 2026-12-08 | W0604-T12 视觉用例移到 W.12 跨叶验收；本叶只保留 Vitest/jsdom 用例 | K450；Playwright 视觉基础设施归 W.12 |
