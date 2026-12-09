@@ -109,7 +109,7 @@ M1 目录规模小，每次捕获一个 state，按需遍历/筛选并复制响�
 - 测试用例：
   - `B0608-T1 四类目录与快照`：内置和公开Install安装的扩展、全部列表/详情、筛选与Hash；新旧快照不混用，修改响应不污染注册表。
   - `B0608-T2 类型链和角色卡继承`：类型层筛选、父到根链与省略；角色卡列表/详情复用文字覆盖和列表追加/!replace；不存在返回具名错误，继承内部错误不静默跳过。
-  - `B0608-T3 兼容判定`：无上下文的 assign_vectors 子集使用公开安装的同款类型声明核对；非法类型/未知类型/未绑定变量拒绝；生产者系统类型用空AssignAt按C2判定。真实节点上下文的向量继续由既有E0302-T2全量覆盖，不删或改向量。
+  - `B0608-T3 兼容判定`：从只读 `schema/examples/assign_vectors.json` 取 46 条中无 `src_node`/`dst_container` 的 38 条（其余8条真实节点上下文继续由 E0302-T2 全量覆盖）；通过公开 `Registry.Install` 装入同语义测试包。为避免与Engine内置类型名冲突，包内非producer TypeDef 的 Name 统一加固定 `B0608` 前缀，Extends、向量 src/dst 中对应该定义的 TypeRef，以及 want 的 migrate/reason 文本同步映射；字段、主/次版本、继承、迁移声明不变。`任意`及向量引用的系统producer类型保留内置定义，不在扩展包复制。经 `App.Defs().Compat` 逐项核对向量 want 中的 ok/rule/expand/migrate/reason。单独以普通业务类型为src、内置 `上下文包@1` 为dst、空 `AssignAt` 断言生产者规则C2；另测非法类型、未知命名类型、未绑定变量均返回ErrInvalid。不得修改向量文件或E0302-T2。
   - `B0608-T4 静态模型与能力`：显式模型、空Models提供方、演示默认、重复去重/排序、含斜线model ID；quirks/provider/model覆盖、五布尔能力、effort省略/转换、Priced=false、容量映射准确。
   - `B0608-T5 离线与配置隔离`：拒绝HTTP/Complete/SecretResolver的替身确认调用次数0；JSON响应与日志无配置URL/headers/auth/keys值；能力失败不返回部分目录，取消保留原错误。
   - `B0608-T6 App出口`：App.Defs/App.Models经Open可用且返回上述生成形状；既有会话/图/运行产品出口不被替换。
