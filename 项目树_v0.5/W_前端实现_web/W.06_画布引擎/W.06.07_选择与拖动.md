@@ -174,7 +174,7 @@ type Active =                                            // 同一时刻只有�
 ## 8. 错误处理
 | 情况 | 处理 |
 |---|---|
-| `gesture` / `dispatch` 结果为 `blocked` | 元素回到原位；有失败预检时复用其textKey/vars，否则按W.06§4.5的blocked.reason映射显示1.6秒，不能读取不存在的result.textKey |
+| `gesture` / `dispatch` 结果为 `blocked` | 元素回到原位；有失败预检时复用其textKey/vars，否则用 `ctx.blockedTextKey(reason)`，在指针旁显示1.6秒；不能读取不存在的result.textKey |
 | 结果为 `rejected`、`dropped`、`proposal` | 节点回到 store 的位置（`W.05` 已回滚或转提议）；提示由 `W.05` 负责 |
 | 拖动中连接断开（`ui.net` 不再是 `online`） | 本次拖动照常结束并提交（`W.05` 会排队等重连）；之后的新拖动被只读拦住 |
 | 放下的数据不是合法 JSON | 忽略，`console.warn` 一次 |
@@ -197,7 +197,7 @@ type Active =                                            // 同一时刻只有�
 ### 实施卡
 - 要建 / 要改的文件：`web/src/canvas/core/interact/pointer.ts`、`web/src/canvas/core/interact/select.ts`、`web/src/canvas/core/interact/drag.ts`、`web/src/canvas/core/interact/drop.ts`、`web/src/canvas/core/interact/interact.css`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/engine.ts`、`web/src/canvas/core/engine.test.ts`、`web/src/canvas/core/interact/pointer.test.ts`、`web/src/canvas/core/interact/select.test.ts`、`web/src/canvas/core/interact/drag.test.ts`、`web/src/canvas/core/interact/drop.test.ts`、`web/src/canvas/core/render/note.ts`、`web/src/canvas/core/render/note.test.ts`、`web/src/lib/i18n/zh.ts`。
 - 不许碰的文件：`web/src/canvas/core/interact/link.ts`、`web/src/canvas/core/interact/edgeTools.ts`、`web/src/canvas/core/interact/keyboard.ts`、`web/src/canvas/core/view/`、`web/src/canvas/core/render/`（逐项白名单中的 note.ts/note.test.ts 兼容增量按 R24 优先）、`web/src/canvas/core/geom/`、`web/src/state/`、`web/src/ops/`、`web/src/panels/`、`web/src/canvas/Canvas.tsx`。
-- 函数签名：交互模块按本叶§4。此叶另是共享接缝提供者，只在白名单内的 `types.ts`、`engine.ts` 增补 §4.2–§4.4 的 EngineLife、EngineCtx.cmd()、具体模块API/工厂返回类型及命令转发；ModuleFactories仍为既有18槽且MODULE_ORDER顺序不变。`cmd` 是所有工厂前创建的稳定对象，调用时动态读取已注入模块；工厂不能缓存尚未创建的后序槽。EngineCtx提供者以真实engine.test.ts用例验证命令转发、生命周期通知及缺模块空行为。新增接口能力均按方法级判空；K421原测试与日志断言逐字保留，不改stubModules日志、disposers压栈/逆序或任何既有断言。缺模块时 addNode/addNote/tidy 保持旧 Promise reject；注入模块后的只读请求可返回 blocked。
+- 函数签名：交互模块按本叶§4。此叶另是共享接缝提供者，只在白名单内的 `types.ts`、`engine.ts` 增补 §4.2–§4.4 的 EngineLife、`EngineCtx.cmd()`/`blockedTextKey(reason)`、具体模块API/工厂返回类型及命令转发；`blockedTextKey` 对 W.05 `PrecheckReason` 穷尽映射，readonly复用 `canvas.interact.readonly`，其他reason使用§4.5 lowerCamel key。ModuleFactories仍为既有18槽且MODULE_ORDER顺序不变。`cmd` 是所有工厂前创建的稳定对象，调用时动态读取已注入模块；工厂不能缓存尚未创建的后序槽。EngineCtx提供者以真实 `engine.test.ts` 用例验证命令转发、blockedTextKey映射、生命周期通知及缺模块空行为；T24也只在 `engine.test.ts`。新增接口能力均按方法级判空；K421原测试与日志断言逐字保留，不改stubModules日志、disposers压栈/逆序或任何既有断言。缺模块时 addNode/addNote/tidy保持旧Promise reject；注入模块后的只读请求可返回blocked。
 
 W.06.07 唯一提供 AutoPanApi 并由 PointerApi 暴露，不增工厂槽。pointer路由按活动模式把同一个自动平移器交给拖动、框选、拖线：`start(onStep)`开启一次，`track(screen|null)`每帧更新位置，`stop()`结束；进入边缘区时按本叶§6.3速度调用`vp.panBy`，再用最新指针位置重算当前手势。边缘阈值/速度只在本叶定义，其他叶不得重写边缘滚动循环。根接缝对wheel和pointerdown调用`life.interrupt()`。
 - 测试用例（jsdom；假 `ops`、假 `geom`、假 `raf`；`elementFromPoint` 用测试替身）：
@@ -224,7 +224,7 @@ W.06.07 唯一提供 AutoPanApi 并由 PointerApi 暴露，不增工厂槽。poi
   - `W0607-T21 引擎共享接缝与K421兼容`：命令分别转到对应已注入模块；缺模块时 addNode/addNote/tidy 保持既有 reject 行为、exec=false、mountSlot 返回空解除函数、void 命令不动作；对只读已注入模块断言 blocked；life按unbind/bind、scope、full、interrupt次序通知且退订幂等；K421原用例和正逆序日志断言逐字不变。
   - `W0607-T22 便签渲染接缝`：`createNoteLayer.moveEl(id)` 读取 `ctx.live` 并更新便签 transform；sync不会覆盖live位置；`setMark` 切换 `is-selected`、`is-marquee`、`is-dragging`；`geom.query` 命中便签 ID 后 `marqueeHits` 归入 noteIds。
   - `W0607-T23 后序连线模块缺失`：生产顺序 link 工厂尚未注入时调用 `cmd.addNode(connectFrom)` 只提交 `add_node`；`insertInto` 只放节点、不改原线并调用 `deps.t('canvas.interact.link.addIncompatible')`；NodeDef 未加载同样安全降级。link 工厂可用后 firstFit 正常连线。
-  - `W0607-T24 交互文案键`：本叶及其余交互叶共用的 W.06 §4.5 全部keys（interact、peek、run、group及common.undo）在zh.ts存在；按K466清单逐键断言，blocked只读reason映射也齐全。
+  - `W0607-T24 交互文案键`：本叶及其余交互叶共用的 W.06 §4.5 全部keys（interact、peek、run、group及common.undo）在zh.ts存在；在 `web/src/canvas/core/engine.test.ts` 对每个PrecheckReason断言 `blockedTextKey` 映射及目标key存在，保持W10-T13格式规则。
 - 在其他叶子跑的测试用例（不算本叶子的完成条件）：
   - `W0607-T20 端到端`：由第⑫片 W.12 在生产应用、真实浏览器设施就绪后执行本叶§10验收1–5、7；spec为`web/tests/e2e/canvas-select-drag.spec.ts`。
 
@@ -235,6 +235,7 @@ W.06.07 唯一提供 AutoPanApi 并由 PointerApi 暴露，不增工厂槽。poi
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-09 | K467：blocked原因由共享 `EngineCtx.blockedTextKey` 穷尽映射；键名按W10-T13转lowerCamel，W0607-T24归engine.test.ts | 既有W10-T13拒绝下划线键；保留W.10及其测试不变，后叶不得自拼reason键 |
 | 2026-12-09 | K466：共享接口/life/文案由.07提供，精确白名单、单元与跨叶编号收口；生产组合由.17，浏览器归W.12第⑫片、性能归W.11 | ⑪c开工复查；不以单元通过代替浏览器或性能验收 |
 | 2026-11-23 | `drag.moveBy` 增加 `groupId`；新增 §6.10 `pointer.last()`；`selectionKey = null` 的例子改为子图库预览 | 第 7 棒；`P.09` K103、K104 |
 | 2026-11-23 | `PRESET_MIME` 的 JSON 与 `add_node` 带 `meta`；`createDrop` 同时实现 `cmd.addNote`（屏幕坐标换世界坐标、吸附后一次 `add_note`，便签缺省尺寸 `L.noteW` × `L.noteH`） | 第 8 棒写 `W.07`；`P.09` K111、K114 |

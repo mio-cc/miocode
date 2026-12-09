@@ -73,7 +73,7 @@ import type { CanvasStores, Scope } from '@/state/types';
 import type { View } from '@/state/viewStore';
 import type { UiStoreApi } from '@/state/uiStore';
 import type { CatalogStoreApi } from '@/state/catalogStore';
-import type { OpsApi, DispatchResult } from '@/ops/types';
+import type { OpsApi, DispatchResult, PrecheckReason } from '@/ops/types';
 
 export type Pt = { x: number; y: number };                 // 世界坐标或屏幕坐标（相对画布根元素左上角），变量名写明：world / screen
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -184,7 +184,7 @@ export type Scene = {                                       // W.06.01 建好的
 export type EngineCtx = {
   readonly deps: EngineDeps;  readonly scene: Scene;  readonly frame: Frame;
   readonly emit: <K extends keyof EngineEvents>(k: K, p: EngineEvents[K]) => void;
-  cmd(): EngineCommands; readonly life: EngineLife; // cmd getter 延迟读取；K421模块创建时也可安全调用
+  cmd(): EngineCommands; readonly life: EngineLife; blockedTextKey(reason: PrecheckReason): string; // cmd getter 延迟读取；K421模块创建时也可安全调用；blocked reason共用映射由W.06.07提供
   doc(): BoundDoc | null;  model(): GraphModel | null;  scope(): Scope;
   view(): View;  viewport(): { w: number; h: number }; toWorld(s: Pt): Pt; toScreen(w: Pt): Pt;
   readonly(): boolean;
@@ -342,11 +342,11 @@ export type ModuleFactories = {
 
 ### 4.5 交互共用文案（W.06.07 唯一维护者）
 
-W.06.07 在 `web/src/lib/i18n/zh.ts` 登记下列 keys；其他交互叶只能通过 `deps.t` 使用，不改文案表，也不在代码写中文字面量。表是本片交付清单，含 `canvas.interact.*`、`canvas.peek.*`、`canvas.run.*` 与 group label；已有键不重复覆盖。预检失败 `Precheck` 的 `textKey`/vars 原样传给 `deps.t`。`DispatchResult.blocked` 仅有 reason，没有 textKey：有对应预检结果时复用它，否则按本节 reason 表显示提示；不扩 OpsApi 或结果结构。已有 `common.scopeGone`、`common.undo`、`canvas.node.*` 继续复用。
+W.06.07 在 `web/src/lib/i18n/zh.ts` 登记下列 keys；其他交互叶只能通过 `deps.t` 使用，不改文案表，也不在代码写中文字面量。表是本片交付清单，含 `canvas.interact.*`、`canvas.peek.*`、`canvas.run.*` 与 group label；已有键不重复覆盖。预检失败 `Precheck` 的 `textKey`/vars 原样传给 `deps.t`。`DispatchResult.blocked` 仅有 reason，没有 textKey：优先复用同一操作保存的失败预检，否则所有模块调用 `ctx.blockedTextKey(reason)`；该方法是PrecheckReason的穷尽映射，readonly复用 `canvas.interact.readonly`，其余用 `canvas.interact.blocked.*`，并将reason中的下划线分隔词转成lowerCamel，以满足W.10 `KEY_RE`。不得自行拼键或改OpsApi/结果结构。已有 `common.scopeGone`、`common.undo`、`canvas.node.*` 继续复用。
 
 | Key | 中文 | 使用叶 |
 |---|---|---|
-| `canvas.interact.readonly` | 现在不能编辑 | W.06.09 |
+| `canvas.interact.readonly` | 现在不能编辑 | W.06.07/.08/.09 |
 | `canvas.interact.offline` | 已断开，恢复后可以编辑 | W.06.09 |
 | `canvas.interact.undo.empty` | 没有可撤销的操作 | W.06.09 |
 | `canvas.interact.clip.empty` | 剪贴板里没有可以粘贴的节点 | W.06.09 |
@@ -377,17 +377,17 @@ W.06.07 在 `web/src/lib/i18n/zh.ts` 登记下列 keys；其他交互叶只能�
 | `canvas.interact.link.insert` | 插入节点 | W.06.08 |
 | `canvas.interact.link.delete` | 删除连线 | W.06.08 |
 | `canvas.interact.blocked.frozen` | 节点已冻结，不能修改 | W.06.07/.08/.09 |
-| `canvas.interact.blocked.param_locked` | 参数已锁定，不能修改 | W.06.07/.08/.09 |
-| `canvas.interact.blocked.unknown_type` | 未知节点类型 | W.06.07/.08/.09 |
-| `canvas.interact.blocked.no_port` | 端口不存在 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.paramLocked` | 参数已锁定，不能修改 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.unknownType` | 未知节点类型 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.noPort` | 端口不存在 | W.06.07/.08/.09 |
 | `canvas.interact.blocked.direction` | 端口方向不匹配 | W.06.07/.08/.09 |
-| `canvas.interact.blocked.cross_scope` | 不能跨层连线 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.crossScope` | 不能跨层连线 | W.06.07/.08/.09 |
 | `canvas.interact.blocked.incompatible` | 端口类型不兼容 | W.06.07/.08/.09 |
 | `canvas.interact.blocked.cycle` | 环只能通过循环节点形成 | W.06.07/.08/.09 |
-| `canvas.interact.blocked.duplicate_edge` | 连线已存在 | W.06.07/.08/.09 |
-| `canvas.interact.blocked.group_invalid` | 当前选择不能打包为子图 | W.06.07/.09 |
-| `canvas.interact.blocked.label_length` | 名称长度不符合要求 | W.06.07/.09 |
-| `canvas.interact.blocked.too_many_tags` | 标签数量超过上限 | W.06.07/.09 |
+| `canvas.interact.blocked.duplicateEdge` | 连线已存在 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.groupInvalid` | 当前选择不能打包为子图 | W.06.07/.09 |
+| `canvas.interact.blocked.labelLength` | 名称长度不符合要求 | W.06.07/.09 |
+| `canvas.interact.blocked.tooManyTags` | 标签数量超过上限 | W.06.07/.09 |
 | `canvas.peek.aria` | {name} 的预览 | W.06.13 |
 | `canvas.peek.close` | 关闭预览 | W.06.13 |
 | `canvas.peek.root` | 根图 | W.06.13 |
@@ -410,7 +410,9 @@ W.06.07 在 `web/src/lib/i18n/zh.ts` 登记下列 keys；其他交互叶只能�
 | `canvas.run.seconds` | {seconds}s | W.06.15 |
 | `canvas.run.cached` | 缓存 | W.06.15 |
 
-`blocked.reason='readonly'` 复用 `canvas.interact.readonly`（离线复用 offline），其余 reason 严格对应 `canvas.interact.blocked.<reason>`，不假造 `DispatchResult.textKey`。撤销 action 复用 `common.undo`；若该键尚缺，由 W.06.07 在本次唯一文案白名单内补齐“撤销”。运行 round/上次/重跑等由既有 NodeLayer 的 `canvas.node.*` 渲染，不新增第二套运行标签。类型名、节点名、版本/pin 与服务端 error.message/note 是数据，原样安全写入，不作中文字面量。
+`blockedTextKey(reason)` 对 `PrecheckReason` 做穷尽映射：`readonly` → `canvas.interact.readonly`；`frozen`、`param_locked`、`unknown_type`、`no_port`、`direction`、`cross_scope`、`incompatible`、`cycle`、`duplicate_edge`、`group_invalid`、`label_length`、`too_many_tags` 分别映射到本表对应blocked条目。命名符合 W.10 `KEY_RE`，reason 中 `_` 后的字母转大写（如 `param_locked` → `paramLocked`）；无 `_` 的保持原名。W.06.07 唯一实现，其他叶只调用 `ctx.blockedTextKey(reason)`。W0607-T24 放在 `web/src/canvas/core/engine.test.ts`，逐项断言映射及 `zh.ts` 键存在；不改 `W.10` 或 `zh.test.ts`。
+
+`blocked.reason='readonly'` 复用 `canvas.interact.readonly`（离线复用 offline），其他 reason 经 `ctx.blockedTextKey(reason)` 映射到上表 lowerCamel 键；交互叶不得重复实现转换。撤销 action 复用 `common.undo`；若该键尚缺，由 W.06.07 在本次唯一文案白名单内补齐“撤销”。运行 round/上次/重跑等由既有 NodeLayer 的 `canvas.node.*` 渲染，不新增第二套运行标签。类型名、节点名、版本/pin 与服务端 error.message/note 是数据，原样安全写入，不作中文字面量。
 
 ## 5. 数据结构
 ```
@@ -508,7 +510,7 @@ URL变化 → 工作区`setLocation` → view `enterScope(scope)` → 引擎收�
 | 情况 | 处理 |
 |---|---|
 | 节点类型的 NodeDef 还没加载或不存在 | `shape.known=false`：按紧凑宽度画只有头部的占位节点，类型行写"未知节点类型"，同时 `catalog.actions.nodeDef(type)`；加载后重建 |
-| `dispatch` 结果为 `blocked` | 复用已有失败Precheck的textKey/vars，缺预检时按§4.5映射reason，在指针旁显示1.6秒；DispatchResult没有textKey |
+| `dispatch` 结果为 `blocked` | 复用已有失败Precheck的textKey/vars，缺预检时调用 `ctx.blockedTextKey(reason)`，在指针旁显示1.6秒；DispatchResult没有textKey |
 | `dispatch` 结果为 `rejected` / `dropped` / `proposal` | 提示由 `W.05` 负责，引擎只恢复视觉（拖动回到 store 里的位置） |
 | 帧任务抛错 | W.06-R9 |
 | store 里的选中引用了已不存在的元素 | 画的时候跳过；清理由工作区调 `pruneSelection`（`W.03.03`） |
@@ -535,6 +537,7 @@ URL变化 → 工作区`setLocation` → view `enterScope(scope)` → 引擎收�
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-09 | K459：新增W.06.16生产装配修复叶，明确Canvas入口必须注入已交付基础模块并加载渲染CSS | ⑪c开放前真实生产路径核对发现geom/pool/vp及样式入口缺失，不通过修改模块算法修补接线 |
+| 2026-12-09 | K467：W.06.07提供blockedTextKey总映射并将reason下划线转lowerCamel；W0607-T24固定在engine.test.ts，不改W10-T13 | 领取时发现已有KEY_RE只允许字母/数字；避免白名单外调整W.10 |
 | 2026-12-09 | K462/K466：W.06.07先提供共享接口、命令/life、便签兼容与共用文案；W.06.17限两文件生产注入与真实模块组合；七叶浏览器spec和执行归W.12第⑫片，性能归W.11 | ⑪c共享文件单一所有者；W.12当前只冻结单元设施，不能把组合单测记为浏览器/性能通过 |
 | 2026-11-23 | 首版：目录、共用类型、模块接口、帧阶段、订阅表 | 第 6 棒；`P.09` K94–K101 |
 | 2026-11-23 | `CanvasKind` 去掉 `peek`（预览浮层是 canvas 简化图）；接口补 `CanvasKeys.overlay`、`PointerApi.last`、`DragApi.moveBy` 的 `groupId`、`Geom.forModel`、`NestApi.docSwitched`、`cmd.exec`、`tree.locate`；§6.2 `patch` 阶段加 W.06.14；§6.4 第 2 步补 `runBridge.resync`、`ghost.sync`；R2、R10 措辞 | 第 7 棒写 `W.06.09`–`W.06.15`；`P.09` K103–K105 |

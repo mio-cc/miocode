@@ -364,6 +364,8 @@
 
 | K466 | ⑪c最终核对发现：K462把共享接缝留到末叶导致前序无法独立编译；便签无moveEl/setMark，混合gesture不能提交update_note；文案表缺group/copy/peek/run；W.12冻结仅unit、Playwright和生产App/API/SSE未就绪，W.11微基准也不能证明真实S5 | ① .07唯一提供types/engine/engine.test共享API、稳定cmd()/EngineLife、18槽统一ctx路由、Pointer.autoPan、note.ts/note.test.ts兼容方法和W.06§4.5完整文案表；保留K421原工厂/销毁日志和断言，新增能力方法级判空，fullSync与命令不留旧extra第二路由。② life先退订旧store、旧doc/池可用时解绑runBridge/交互，再换doc；非ready保持null，ready→loading/error也解绑，A→B→A以代次防旧任务。scope/full取消整理不提交且Promise收敛，用户interrupt才finish；现有PrecheckReason无busy，busy/取消tidy返回保存version的无提交applied，不扩OpsApi。blocked结果只取reason，失败预检有textKey才复用，否则按父文案表映射。③ 纯节点拖动gesture；集合含便签则不建gesture，ctx.live预览、开始即保存groupId，松手一次dispatch([move_nodes?,update_note…],{groupId})；一个撤销组，不要求多种Op仅一条记录，Esc取消无提交。note sync/moveEl优先live，.17按model表分发moveEl及三种mark。④ .15仅runBridge两文件内部bind/resync，解绑同步清旧DOM作为正常run阶段写入的生命周期例外；.17仅Canvas.tsx和新增Canvas.interact.assembly.test.tsx，注入11工厂/5CSS并做8项真实模块组合，既有Canvas测试不改。⑤ 顺序.07→.08→.11→.12→.13→.09→.15→.17；后叶只消费共享接口，不跨改types/engine/zh。每叶完整文件白名单及own/cross编号分开，片内实施后集中串行完整门禁和另一方评审。⑥ W.12第⑫片持有并执行W0607-T20/W0608-T15/W0609-T19/W0611-T13/W0612-T13/W0613-T16/T17/W0615-T16的spec；本次按R21只新增接收清单，冻结unit卡/代码不变，定向diff后accept，不假称browser已过。第⑫片领取前另需完整浏览器卡及生产前置。⑦ W.11持有canvas-run.bench.ts与s05-run.spec.ts，W0615-T14拆微基准和真实S5分别报告，全部满足才通过；S4交互预算仍由W.11验收，unit不能替代性能 | W.06父、.07/.08/.09/.11/.12/.13/.15/.17、W.12、W.11；2026-12-09设计方复查main9a8b074；新demo只作行为参考，不复制源码 |
 
+| K467 | W.06.07实施时发现§4.5 `canvas.interact.blocked.<reason>` 对 `param_locked` 等snake_case直接拼键，会违反冻结W.10 `W10-T13` 的 `KEY_RE`；T24也未指定白名单中的测试归属 | 不改W.10、`zh.test.ts` 或既有断言。W.06.07在共享 `EngineCtx` 提供唯一 `blockedTextKey(reason: PrecheckReason)` 穷尽映射：readonly复用既有readonly键，其余reason按下划线转lowerCamel映射到zh keys；W0607-T24在白名单 `web/src/canvas/core/engine.test.ts` 逐个断言reason映射及键存在。W.06.08/.09等后叶只调用helper，不复制转换逻辑；实施者按R13看relay diff并accept新依据后继续 | W.06 §4.3/§4.5、W.06.07实施卡T21/T24、W.10 W10-T13；2026-12-09实施期发现 |
+
 ### 2.1 前端线的裁决（K300–K399，前端线设计方 Gemini 追加，K269）
 | 编号 | 冲突 | 裁决（以谁为准） | 新树里落在哪 |
 |---|---|---|---|
@@ -382,6 +384,7 @@
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-09 | 新增K466并更正K462：⑪c共享接缝、note兼容、混合拖动、文案和.17两文件卡收口；W.12浏览器与W.11微基准/S5双向接收 | 设计方按真实生产源码及设施现状复查；不提前宣告浏览器/性能通过 |
+| 2026-12-09 | 新增K467：blocked文案映射按W10-T13键格式使用lowerCamel，由.07共享EngineCtx helper唯一提供，T24明确落在engine.test.ts | W.06.07领取实施时发现；不改W.10断言 |
 | 2026-12-09 | 新增K463图总线分支上下文/同版本合并恢复；K464纠正PresenceReport和生产App接线未落地的旧记录，明确后续R21前置 | E.01.02与SSE开放前只读核实，当前会话依据保持不变 |
 | 2026-12-09 | 新增 K461 API/SSE 产品前置归属与六字段会话失效通知；K462 画布交互接口/生产装配归属。先定稿 B.06.09/W.03.07，其他新增节点仍待写 | 设计方只读核对代码 main 11ebc9d；不把规划当作实施完成 |
 | 2026-11-23 | §2 新增 K82–K93（写 `W.04`、`W.05` 时发现的上层不一致，均为设计方自主裁决） | 第 5 棒 |
