@@ -360,6 +360,8 @@
 | K463 | 图事件生产旧Bus只有事件数组，信封和coalesced/validate均无branch；图流按seq去重会丢同版本coalesced；断网期间同版本payload改变也无法仅靠head变大恢复 | E.01.02兼容新增可选GraphBus.PublishGraph(graphID,branch,evs)，旧Bus保留fallback，普通和coalesce提交后统一发布到独立GraphHub，以二元键隔离，不改obs.Hub/EventStore或事件协议。后续B.06.10/B.05历史从OpRecord投影，实时不按seq过滤coalesced；同版本重连恢复由E.01.02新增Observe/OpenGraph：同图锁内先订阅再读Head/Range截点，正起点含同版本边界记录；B.06.10将边界合成既有op.coalesced（最新完整payload），更高版本合成op.applied，沿用W.05按op_id替换/缺失reload，不改冻结前端或事件schema；落后超过5000返回resync条件。未定稿的SSE叶不得领取 | E.01、E.01.02、B.06.10、B.05；代码main11ebc9d核对 |
 | K464 | K415/旧B.05.04记录声称PresenceReport已进B.04.15，但实际设计、schema/api.schema.json和gen均没有；cmd/anydoor/run.go当前NewServer也未传App，内核/产品服务尚未接生产启动；HTTP关闭前亦无SSE shutdown接缝 | 分别按既有B.04.15契约R21和B.02生产组装R21补足，当前仅登记，待会话两叶合并后改引用依据/生成物再领取；不得在API手写PresenceReport或向当前会话白名单塞生产接线。B.05.04必须等待请求schema、App生产接线及shutdown生命周期前置闭合。其余独立设计与会话验证继续，不升级为用户产品决策 | B.04.15、B.02、B.05.04、B.06.10；2026-12-09只读核对 |
 
+| K465 | W.03.07评审：A/B两次本地PATCH，B先成功设clean=最新代次，A后成功被丢弃，endWrite发现clean==wanted不再GET；响应顺序不能保证服务端最终值，现测试只覆盖旧请求失败 | 采用实施模型推荐：旧代次PATCH成功后必须推进wanted并保留dirty，所有在途写入结束后按sid合并GET最终完整Session；即使没有SSE回推也收敛，等待的共享refresh不可提前返回。W0307-T6增加反序双成功的受控Promise回归；保留旧失败回滚保护、四文件白名单和协议。先推送设计，实施方relay diff→resume --accept-docs后返工，由另一方复核 | W.03.07 §6.6、§10、T6；后端交叉评审2026-12-09 |
+
 ### 2.1 前端线的裁决（K300–K399，前端线设计方 Gemini 追加，K269）
 | 编号 | 冲突 | 裁决（以谁为准） | 新树里落在哪 |
 |---|---|---|---|
