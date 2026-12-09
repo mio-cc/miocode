@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | B.04 API 资源 |
 | 下级 | 无 |
-| 状态 | 冻结 |
-| 素材 | 新（`P.09` K260） |
-| 最后修改 | 2026-12-06 |
+| 状态 | 已审 |
+| 素材 | 新（`P.09` K260、K464-R21） |
+| 最后修改 | 2026-12-10 |
 
 ## 1. 职责
 `B.04` 各接口请求体、响应体结构的唯一正文：写进 `schema/api.schema.json`，重新生成 `gen/` 和前端类型（`C.14`）。`B.04.01`–`B.04.14` 的接口表只写"请求 → 响应"用到的结构名，字段以本文为准（`B.04-R5`）。
@@ -39,6 +39,7 @@
 | `GET /graphs/{id}/ops?branch=&since_version=&actor=&limit=&cursor=` | — | `OpRecordPage` |
 | `POST /graphs/{id}/undo` · `/redo` | `UndoRequest` | `OpsApplied` |
 | `POST /graphs/{id}/ops/{op_id}/revert` | — | `OpsApplied` |
+| `POST /graphs/{id}/presence?branch=` | `PresenceReport` | 204（成功，无响应体） |
 | `POST /runs` | `RunStart` | 201 `RunStarted` |
 | `GET /runs?graph_id=&session_id=&status=&limit=&cursor=` | — | `RunMetaPage` |
 | `GET /runs/{id}` | — | `RunView` |
@@ -83,6 +84,11 @@ M1 不做、但响应形状现在就定下来的（`P.09` K292）：`GET /graphs
 | | `missed_ops` | `OpRecord[]` | ✓ | `base_version` 之后、和这次提交冲突的 Op 所在的整段记录，前端据此本地合并（`W.05` §6.6） |
 | | `conflicts` | 数组，每项 `{op_id: Ulid ✓, object: string ✓}` | ✓ | `op_id` 是这次提交里冲突的那条；`object` 是冲突的对象（`E.05.01` 的可交换判断用的写法） |
 | `UndoRequest` | `branch` | `op.schema.json#/$defs/Branch` | ✓ | 撤销 / 重做都用 |
+| `PresenceReport` | `editing` | `Ulid[]`，`uniqueItems: true` | ✓ | 当前 scope 内正在编辑的节点完整集合；空数组表示没有正在编辑的节点 |
+| | `scope` | string，pattern `^(root|[0-9A-HJKMNP-TV-Z]{26})$` | | 当前层；省略等价 `root` |
+| | `cursor` | 对象 `{x: number, y: number}`，required 为 `x,y`、`additionalProperties: false` | | 当前层的图世界坐标；省略清除光标 |
+
+`PresenceReport` 是封闭对象，不含 `actor`：服务端从认证后的 `Caller.Actor` 填入 `DataPresence.actor`。`editing` 是整份当前状态替换，不是增量；空数组表示当前层没有正在编辑的节点，且数组必须去重。`scope` 省略等价于 `root`；如显式提供容器 ID，该容器必须属于此图。`cursor.x/y` 使用图世界坐标，不裁剪负数；省略 cursor 表示清除光标。`editing` 中的节点必须存在于该图且属于本次 scope。具体图内归属检查与发布由 B.06.10 完成。
 
 **运行**
 | 结构 | 字段 | 类型 | 必填 | 说明 |
@@ -165,7 +171,7 @@ M1 不做、但响应形状现在就定下来的（`P.09` K292）：`GET /graphs
 `SessionUpdate` 至少写一个字段（`minProperties: 1`）。
 
 ### 4.3 文件头
-`x-version` 改为 `1.1`（只增，`C.01-R17`、`R21`）；`title` 改为"HTTP 接口与存储共用的结构（正文在 `B.04.15`）"。
+`x-version` 改为 `1.2`（只增，`C.01-R17`、`R21`）；`title` 改为"HTTP 接口与存储共用的结构（正文在 `B.04.15`）"。
 
 ## 5. 行为
 - 生成：加完之后由验证者运行 `go run ./tools/gen`，产出 `gen/` 和前端 `generated/`（`G.02.05-R1`，实施者不手写生成物）；生成的 Go 类型名就是 `$defs` 名（`C.14-R5`）。
@@ -188,8 +194,8 @@ M1 不做、但响应形状现在就定下来的（`P.09` K292）：`GET /graphs
 - 生成物由验证者运行 `go run ./tools/gen` 产出，实施者不手写；改不到的生成物不改。
 - 不许碰的文件：`engine/`、`internal/`、`cmd/`、`tools/gen/`、`tools/relay/`、`tools/build/`、`tools/schemacheck/api_test.go`
 - 测试用例：
-  - `B0415-T1 合法例`：§4.2 每个新结构（含 4 个分页结构和 `Effort`）至少一个合法例通过；`NodeDetail` 一个只有必填字段、一个全部字段；`SessionUpdate` 每个字段各单独写一次都通过
-  - `B0415-T2 反例`：每个新结构至少一个反例（缺必填或多出字段）在预期位置失败；另外：`GraphMetaUpdate.base_version` 为 -1、`RunView.pending_approvals` 为 -1、`NodeDetail.attempt` 为 0、`NodeDetail.ctx_ref` 不是 `ws://sha256:…`、`Effort` 为 `medium-high`、`SessionUpdate` 为空对象、`GraphConflictDetails.missed_ops` 的一项缺 `version`、`TypeItem.ref` 为 `方案`（缺版本）、`RunStart.branch` 为 `feature/x`。`Model.ref` 的写法（有没有 `/`）由第 ⑦ 片的实现检查，这里不测
+  - `B0415-T1 合法例`：§4.2 每个新结构（含 4 个分页结构和 `Effort`）至少一个合法例通过；`NodeDetail` 一个只有必填字段、一个全部字段；`SessionUpdate` 每个字段各单独写一次都通过；`PresenceReport` 用 `editing: []`、省略 `scope`（root）、省略 `cursor` 的合法例通过，另测容器 `scope` 与 cursor x/y
+  - `B0415-T2 反例`：每个新结构至少一个反例（缺必填或多出字段）在预期位置失败；另外：`GraphMetaUpdate.base_version` 为 -1、`RunView.pending_approvals` 为 -1、`NodeDetail.attempt` 为 0、`NodeDetail.ctx_ref` 不是 `ws://sha256:…`、`Effort` 为 `medium-high`、`SessionUpdate` 为空对象、`GraphConflictDetails.missed_ops` 的一项缺 `version`、`TypeItem.ref` 为 `方案`（缺版本）、`RunStart.branch` 为 `feature/x`；`PresenceReport` 缺 `editing`、含额外 `actor`、scope 既非 `root` 也非 ULID、cursor 缺 x 或 y、editing 含重复 ULID 均失败。`Model.ref` 的写法（有没有 `/`）由第 ⑦ 片的实现检查，这里不测
   - `B0415-T3 前端要用的结构名`：`api.schema.json` 的 `$defs` 包含 `GraphRead`、`GraphConflictDetails`、`RunStarted`、`RunView`、`NodeSnapshot`、`NodeDetail`、`Model`，`op.schema.json` 包含 `OpsApplied`、`OpsProposed`（`W.04.04` §3.5 的 M1 部分）
   - `B0415-T4 已有结构不变`：`E0701-T4` 照常通过（不改 `api_test.go`）
 - 允许使用的依赖：标准库、`github.com/santhosh-tekuri/jsonschema/v6`（测试里已有的辅助函数）
@@ -199,6 +205,7 @@ M1 不做、但响应形状现在就定下来的（`P.09` K292）：`GET /graphs
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-10 | R21/K464：状态由冻结重开为已审；新增 `PresenceReport` 和 `POST /graphs/{id}/presence?branch=`，schema 次版本升至 1.2；actor 来自认证上下文，scope 省略表示 root，cursor 为当前 scope 图坐标，editing 是全量替换且空数组表示清空 | P.09 K464 纠正 K415 未落地结构；按 C.01-R17 兼容新增，不改 DataPresence 载荷 |
 | 2026-11-25 | 新建，M1 第 ② 片 `m1-api-schema` 的唯一叶子：`B.04` 是总则不能领取，接口结构集中写在这里；M1 接口清单与 25 个新结构；状态"已审" | `P.09` K260 |
 | 2026-11-25 | 状态改为"冻结"：第 ② 片（`m1-api-schema`）squash 合并进代码仓库 `main`，提交 `ca987fe89a69e57ce2cfccd93c0afd70c66b50d1`（`G.02.06-R21`） | `relay slice` 通过；第一轮整仓测试 `C01-T3`、`C01-T7` 因 `SessionUpdate.pinned` 缺 `default`（`C.01-R12`）失败，补上后通过；整片评审 9 行全部符合；按 `G.08-R3` 由验证者合并 |
 | 2026-12-06 | 状态改为"冻结"：第 ② 片（`m1-api-schema`）代码已合并进 `main`，提交 `269438d`（`G.02.06-R21`） | 合并登记遗漏的冻结记录，代码、门禁与评审已在原片完成 |

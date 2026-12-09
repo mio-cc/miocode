@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 已审 |
 | 素材 | 引15 |
-| 最后修改 | 2026-12-06 |
+| 最后修改 | 2026-12-10 |
 
 ## 1. 职责
 `anydoor` 的入口：解析参数、组装平台层、存储、（M1 起）内核和产品层、HTTP 服务，提供开发模式（代理到 Vite）和生产模式（嵌入前端产物），启动后打开浏览器；收到关闭信号时按 `B.01` §4 关闭。
@@ -16,7 +16,7 @@
 ## 2. 不做什么
 - 不实现任何业务逻辑
 - 不包含发布打包（`O.03`）
-- M1 起组装内核和产品层（`engine.New`、`app.Open`），M0 只组装平台层（`P.09` K242）
+- M1 起组装内核和产品层：只调用一次 `app.Open`，由 `B.06.00` 在内部调用 `engine.New` 并返回唯一 `App`；M0 只组装平台层（`P.09` K242、K464-R21）
 
 ## 3. 继承的上级约束
 `B.01` §3、§4、`G.11`、`G.15` §4、ADR-004、`S.02-R1`、`R9`、`R10`；平台层接口以冻结的 `B.07.01`–`B.07.05` 为准。
@@ -56,11 +56,11 @@ var viteURL = "http://127.0.0.1:5173"          // 开发模式代理的目标；
   6. `sqlite.Open(ctx, d.DB(), …)`（`E.07.03`，迁移前自动备份）。
   7. `auth.Open(ctx, d, store.Settings(), auth.Options{})`。
   8. `secret.Open(ctx, d, secret.Options{Dev: a.Dev, Logger: …})`；M1 交给内核（`engine.Deps.Secrets`）。
-  9. 监听（下一条）→ `api.NewServer(api.Deps{Auth, Port, Version, Dev, Static, Shutdown, Logger})` → `lock.WritePort(port)` → 开始服务 → 打印"已启动"那一行 → 打开浏览器。
-  - **M1 在第 8 步和第 9 步之间加内核和产品层**（`P.09` K414）：
-    1. `engine.New(engine.Deps{Store: st, Blobs: fsblob.New(d.Blobs()), Clock: sched.RealClock, Secrets: 密钥库, Assets: 嵌入的 schema/ 目录, Models: 提供方配置和演示模式, Pools: 资源池配置, Instance: 进程实例 ID, Logger})`（`E.01.01`）；
-    2. `app.Open(ctx, app.Options{Store: st, Blobs: …, Clock: …, Secrets: …, Models: …, Pools: …, Instance: …, Logger: …})`（`B.06.00`），把内核交给接口层；
-    3. `--fake-llm`：`models.demo_mode` 为真时，传入 `engine.ModelConfig.Demo=true`。fake Provider、`fake/large-model` 默认模型和不联网的演示调用由 `E.10.08` 的 `DemoSource` 提供，启动日志写一行"演示模式"。
+  9. 监听（下一条）→ `api.NewServer(api.Deps{Auth, Port, Version, Dev, Static, App: appInstance（M1）, Shutdown, Logger})` → `lock.WritePort(port)` → 开始服务 → 打印"已启动"那一行 → 打开浏览器。M1 的 API 只复用 `app.Open` 返回的同一个 App，不单独调用 `engine.New`。
+  - **M1 在第 8 步和第 9 步之间加产品层组装**（`P.09` K414、K464-R21）：
+    1. 只调用一次 `app.Open(ctx, app.Options{Store: st, Blobs: fsblob.New(d.Blobs()), Clock: sched.RealClock, Secrets: 密钥库, Models: 提供方配置, Pools: 资源池配置, Instance: 进程实例 ID, Logger})`（`B.06.00`）。`app.Open` 唯一负责内部 `engine.New` 并返回 `appInstance`；cmd 不再另调 `engine.New`，不重复打开第二个 App。
+    2. `api.NewServer` 的 `Deps.App` 传入同一个 `appInstance`；API 的图、运行、目录等产品服务都从该实例取得，不构造旁路内核或第二套 App。
+    3. `--fake-llm`：`models.demo_mode` 为真时，传入 `Models` 配置的 demo 标志；fake Provider、`fake/large-model` 默认模型和不联网的演示调用由 `E.10.08` 的 `DemoSource` 提供，启动日志写一行“演示模式”。
 - **监听**（`S.02-R1`）：先监听 `127.0.0.1:<端口>`：`server.port` 不为 0 时用它，失败退出码 2；为 0 时先试 7300，被占用则让系统分配。再尝试 `[::1]:<同一端口>`：失败（没有 IPv6）只写一行 debug 日志，不算启动失败。不监听 `0.0.0.0` 或其他地址。
 - **路由**：`/api/` 和引导（`/?t=`）由 `api.Server` 处理（`B.03.05`）；其他路径交给 `Deps.Static`：
   - 生产模式：静态文件服务 `webDist`；未命中的路径返回 `index.html`（前端路由）；`assets/` 下的文件（文件名含哈希）带 `Cache-Control: public, max-age=31536000, immutable`，`index.html` 带 `Cache-Control: no-cache`。嵌入目录里只有占位文件（没有先构建前端就编译了程序，`O.01` §6；判断方法：嵌入目录里没有 `index.html`。`web` 的桩页面 `STUB(W.02)` 是正常构建出来的空白前端，照常服务）时，`/` 返回一页静态说明"前端还没有构建：在仓库根运行 make build（或 task build）"，`/api/` 照常工作（`P.09` K187）。
@@ -68,7 +68,7 @@ var viteURL = "http://127.0.0.1:5173"          // 开发模式代理的目标；
 - **已有实例**（`B.01` §3 第 3 步，`P.09` K240）：`lock.Acquire` 返回 `Instance` 时 `lock.Probe`（1 秒超时）；不通就等 3 秒再探一次。存活：打开浏览器到 `http://127.0.0.1:<端口>/?t=<token>`（token 用 `auth.ReadToken`；`--no-browser` 时不打开），打印"已在运行"那一行，退出码 0；仍不通：打印"另一个 Anywhere Door 进程没有响应（PID <n>），请结束它后重试"，退出码 1。
 - **打开浏览器**：`server.open_browser` 为 true（没写 `--no-browser`）时 `openURL(带 token 的地址)`；失败只写一行警告，并把带 token 的地址打印到终端。
   - `--fake-llm`：`models.demo_mode` 为真时传入 `engine.ModelConfig.Demo=true`，由 `E.10.08` 的 `DemoSource` 提供 fake Provider 和默认模型，顶部条显示"演示模式"。
-- **关闭**（`B.01` §4 的 M0 部分）：`ctx` 取消（`main` 里是 SIGINT / SIGTERM；Windows 的 Ctrl+C、关闭控制台窗口由 Go 转成这两个信号）或 `Deps.Shutdown` 被调用时：`http.Server.Shutdown` → 关闭存储 → `lock.Release`（会删掉 `<DataDir>/port`）→ 关闭日志文件；总时限 15 秒，超时退出码 1。正常关闭打印"Anywhere Door 已退出"，退出码 0。
+- **关闭**（`B.01` §4）：M0 按既有顺序关闭 HTTP、存储、锁和日志；M1 中，`ctx` 取消与 admin shutdown 回调汇入同一关闭路径，先调用 `api.Server.CloseStreams(shutdownCtx)`，再 `http.Server.Shutdown(shutdownCtx)`，然后 `appInstance.Close(shutdownCtx)`（停止 Engine/运行管理器），最后按初始化逆序关闭 Blob、Store、锁和日志。关闭中并发到达的新 SSE 请求在升级前返回 204；任何关闭步骤失败都继续清理其余资源并保留首个错误；总时限仍为 15 秒。
 - **Windows 控制台编码**：启动时把控制台输出代码页设为 UTF-8（`SetConsoleOutputCP(65001)`），退出时恢复原值；没有控制台时什么也不做（`P.09` K198）。沿用现有的 `console_windows.go`、`console_other.go`，只去掉文件开头的 `STUB(B.02)` 注释。`anydoorctl` 同样处理（`B.08`）。
 - `--version`：打印版本、提交、构建时间、支持的 schema 版本范围（`G.09-R1`）。"构建时间"取提交时间，保证同一提交的构建可复现（`O.01` §4.2、`S.12-R6`，`P.09` K186）。
 
@@ -102,6 +102,7 @@ var viteURL = "http://127.0.0.1:5173"          // 开发模式代理的目标；
   - `B02-T6 未构建前端`：只有占位文件的 `fstest.MapFS`：`/` 返回说明页（含"make build"）；`/api/v1/health` 正常
   - `B02-T7 启动失败`：`--port` 指定一个已被占用的端口 → 返回 2，错误输出是一句中文、没有堆栈；不认识的参数 → 返回 2；失败后数据目录里没有 `port` 文件、锁已释放（再启动一次能成功）
   - `B02-T8 shutdown 接口`：启动后用打印的 token 作 Bearer、`POST /api/v1/admin/shutdown` → 202，`run` 在 15 秒内返回 0
+  - `B02-T9 M1 单次组装与流关闭顺序`：使用 B.02 内部测试接缝注入可计数的 Open/API/流关闭/HTTP 清理调用，断言仅一次 `app.Open`、同一个 `App` 指针传入 `api.NewServer`；ctx 取消和 admin shutdown 走同一顺序：`CloseStreams` → `http.Server.Shutdown` → `App.Close` → Store 清理；重复关闭安全，任一步失败仍继续清理，遵守 15 秒总时限。测试接缝不可导出、只在测试中替换，生产默认直接调用正式函数。
 - 允许使用的依赖：标准库、`github.com/pkg/browser`；内部包只 import 导出接口：`internal/platform/*`、`internal/api`、`internal/app`、`engine/store/sqlite`、`engine/blob/fsblob`、`engine/llm/protocol/*`、`engine/sched`
 - 禁止事项：`G.02.05` 全部
 - 完成标志：`relay check` ①–⑥ 通过；所在片整片验证通过（`G.02.06-R23`）
@@ -117,3 +118,4 @@ var viteURL = "http://127.0.0.1:5173"          // 开发模式代理的目标；
 | 2026-11-24 | 状态改为"冻结"：第 ⑧a 片（`m0-server`）squash 合并进代码仓库 `main`，提交 `8d3377c982ba5e870246e8213bb36bea20b11399`（`G.02.06-R21`） | `relay slice` 通过；评审 10 条（第 4、9 行已修正，第 2、7、10 行按 `P.09` K245 处理），全部已复核；按 `G.08-R3` 由验证者合并 |
 | 2026-12-06 | 状态改为"冻结"：第 ⑧a 片（`m0-server`）代码已合并进 `main`，提交 `2d6c574`（`G.02.06-R21`） | 合并登记遗漏的冻结记录，代码和评审已在原片完成 |
 | 2026-12-06 | 状态改回"已审"：M1 演示模式由 `engine.ModelConfig.Demo` 传给 `E.10.08` 的 `DemoSource`，由其提供 fake Provider、默认模型和不联网调用；本叶只负责启动接线 | `P.09` K419；R21 复查 |
+| 2026-12-10 | R21/K464：M1只调用一次`app.Open`，同一App传给API；启动关闭增加CloseStreams→HTTP Shutdown→App.Close的顺序及T9 | 旧卡并列Engine.New与app.Open且未把SSE shutdown接入进程关闭；K464只读核查和R21设计收口 |

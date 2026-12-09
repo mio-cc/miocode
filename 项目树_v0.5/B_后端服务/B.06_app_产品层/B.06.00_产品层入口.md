@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | B.06 app 产品层 |
 | 下级 | 无 |
-| 状态 | 冻结 |
-| 素材 | `B.06-R3`、`B.06-R4`；`E.01.01`；`B.01` §3；`P.09` K411 |
-| 最后修改 | 2026-12-07 |
+| 状态 | 已审 |
+| 素材 | `B.06-R3`、`B.06-R4`；`E.01.01`；`B.01` §3；`P.09` K411、K464-R21 |
+| 最后修改 | 2026-12-10 |
 
 ## 1. 职责
 把内核交给接口层：建好 `engine.Engine`（`E.01.01`），把内置资产嵌进程序，并提供 `App`——接口层（`internal/api`）唯一可以依赖的产品层入口。
@@ -130,7 +130,7 @@ func IsRunInvalid(error) bool
 ```
 
 ## 5. 行为
-1. `Open` 调 `engine.New(engine.Deps{Store, Blobs, Clock, Secrets, Assets: assets.FS, Models, Pools, Instance, Logger})`；内核组装失败原样返回错误。
+1. `Open` 是 M1 唯一的内核组装入口，每次成功调用只创建一个 `engine.Engine`，并将其所有权封装在返回的唯一 `App` 中；cmd 只调用一次 `app.Open`，不得另行调用 `engine.New`。`Open` 调 `engine.New(engine.Deps{Store, Blobs, Clock, Secrets, Assets: assets.FS, Models, Pools, Instance, Logger})`；内核组装失败原样返回错误。`App.Close(ctx)` 将该 App 所属 Engine 的关闭委托给 `Engine.Close(ctx)`。
 2. `internal/app/assets/schema/` 是构建前从仓库 `schema/` 同步的嵌入副本：包含根下全部 `*.schema.json` 和 `builtin/`（不含 `examples/`）。`assets.FS` 用 `fs.Sub` 把 `schema/` 子目录作为根交给内核；`assets_test.go` 逐项核对副本和仓库源一致，并确认没有 `examples/`。同步步骤不得修改源 `schema/` 或生成 `gen/`。嵌入在编译时完成，和 `schema/builtin/messages` 的嵌入互不相干。
 3. 演示模式（`--fake-llm`）由 `engine.ModelConfig.Demo` 表达，本叶子不做别的处理。
 4. **RunService（K431）**：`App.Runs()` 返回本产品层的完整 M1 运行服务；`internal/api` 只调用该服务，不直接依赖 `engine/run`。
@@ -167,6 +167,7 @@ func IsRunInvalid(error) bool
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-10 | R21/K464：明确 `app.Open` 是 M1 唯一内核组装入口且单次创建 Engine；B.02 传递同一 App 给 API，并在 SSE/HTTP shutdown 后调用 App.Close | 消除 B.02 并列 `engine.New` / `app.Open` 造成的双重组装歧义，明确 App/Engine 生命周期归属 |
 | 2026-12-05 | 新建：产品层入口。`internal/app/app.go`（B.06-R3）原来没有实施叶子；内核需要的内置资产 `fs.FS`（K408）要有人嵌入 | `P.09` K411 |
 | 2026-12-06 | R21/Q46：`go:embed` 改为嵌入 `internal/app/assets/schema/` 的同步副本，`assets.FS` 用 `fs.Sub` 返回 schema 根；白名单增加该目录，T1 增加副本与源一致性检查 | `P.09` K424 |
 | 2026-12-06 | K426/Q51：产品层入口扩展图服务修复范围，新增 `internal/app/graph/` 与 `B0600-T3`，向 API 暴露列表、读取、改标题、校验和具名错误出口，解除 B.04.01 的 depcheck 阻塞；恢复接口仍由存储修复片提供 | `P.09` K426；沟通.md Q49、Q50、Q51 |

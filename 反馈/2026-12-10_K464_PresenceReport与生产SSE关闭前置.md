@@ -3,15 +3,15 @@
 - 日期：2026-12-10
 - 发现：按 K464 后续工作安排，对 Presence、生产 App 装配及 SSE 关闭前置做只读核对。
 - 设计依据：设计仓库 `797931d383e1856c892a992741098412e7b3a99f`；代码依据：当前代码 main `df5c60e`。
-- 状态：阻塞待裁决；本次未修改产品代码、schema 或生成物，未运行测试。
+- 状态：设计裁决已按 R21 登记至 P.09 K464（本地设计分支待提交/推送）；Presence/API/生产/SSE 的代码前置仍未实施。本报告只核对设计和排程，没有修改产品代码、schema、生成物，也未运行测试。
 
 ## 证据
 
-1. `B.04.15` 当前为冻结状态，§4.2 和 `schema/api.schema.json` 均没有 `PresenceReport`；但 `B.05.04` §5、T4 要求 `POST /api/v1/graphs/{id}/presence` 按该结构校验并广播 presence。`B.05.04` 白名单不允许修改 `schema/` 或生成物，不能由实施者自行补协议。
+1. **发现时** `B.04.15` 为冻结状态，§4.2 和 `schema/api.schema.json` 均没有 `PresenceReport`；但 `B.05.04` §5、T4 要求 `POST /api/v1/graphs/{id}/presence` 按该结构校验并广播 presence。`B.05.04` 白名单不允许修改 `schema/` 或生成物，不能由实施者自行补协议。该缺口现已按 R21 在 `B.04.15` 增补契约并提交待推送。
 2. `C.06.03` 的 `DataPresence` 是图事件载荷，不是 HTTP 请求结构。不能从它推断请求字段、actor 来源、cursor 坐标或 scope 的信任边界与映射规则。
 3. `B.02` §5 同时写 `engine.New` 和 `app.Open`，而现有 `app.Open` 本身创建 Engine；照文档实现会重复创建。当前 `cmd/anydoor/run.go` 直接调用 `api.NewServer`，未传 `App`，也未完成 blob store 与 `app.Open` 的装配。
 4. `B.01` 要求关闭时先处理 SSE，再停止运行管理器及存储；`B.05.03` 要求服务关闭时发送 `event: shutdown`，但 `B.05.01` 的 Center、当前 `engine/obs.Hub` 与 `api.Server` 都没有服务级关闭入口。`B.02` 也没有可调用的 API 流关闭钩子。
-5. `P.09` 已登记 K464（并有相关 K461/K468 条目）；K464 已指出 PresenceReport、生产 App 与 SSE shutdown 前置不一致，但尚未裁决 PresenceReport 的字段映射和服务级关闭所有权。本报告补充本次对冻结卡与当前代码的路径级证据，不新增设计决策。
+5. `P.09` 已登记 K464；其契约字段和SSE关闭所有权现按 R21 具体化。该报告作为发现时的路径级证据留存，不新增裁决；相关产品实施仍须等待前置叶按序交付。
 
 ## 影响与请求
 

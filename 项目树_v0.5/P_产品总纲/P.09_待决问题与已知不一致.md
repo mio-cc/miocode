@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 草稿 |
 | 素材 | 摘要中的 7 处不一致 |
-| 最后修改 | 2026-12-09 |
+| 最后修改 | 2026-12-10 |
 
 > 两部分：**还没定的问题**（需要决定），和**旧文档之间的冲突**（已经裁决，写明以谁为准）。实施时遇到这里没有的新问题，按 `G.02.03` 上报，由设计方追加到本表。
 
@@ -358,7 +358,7 @@
 | K462 | ⑪c 七叶与生产 Canvas 接线缺少共享接口、自动平移、runBridge解绑和验收归属 | 初始方向由 K466 复查后收口：顺序 W.06.07 → .08 → .11 → .12 → .13 → .09 → .15 → .17，片名 m1-canvas-interact。.07提供共享接口/命令/life/autoPan/便签兼容/文案，.15提供内部RunBridge，.17仅两文件生产注入与真实组合；browser归W.12第⑫片、性能归W.11。此前“.17负责engine.bind并改types/engine/原Canvas.assembly.test”的分配撤销，以K466及现行卡为准 | W.06父、七叶、W.06.17、W.12、W.11；2026-12-09复查 |
 
 | K463 | 图事件生产旧Bus只有事件数组，信封和coalesced/validate均无branch；图流按seq去重会丢同版本coalesced；断网期间同版本payload改变也无法仅靠head变大恢复 | E.01.02兼容新增可选GraphBus.PublishGraph(graphID,branch,evs)，旧Bus保留fallback，普通和coalesce提交后统一发布到独立GraphHub，以二元键隔离，不改obs.Hub/EventStore或事件协议。后续B.06.10/B.05历史从OpRecord投影，实时不按seq过滤coalesced；同版本重连恢复由E.01.02新增Observe/OpenGraph：同图锁内先订阅再读Head/Range截点，正起点含同版本边界记录；B.06.10将边界合成既有op.coalesced（最新完整payload），更高版本合成op.applied，沿用W.05按op_id替换/缺失reload，不改冻结前端或事件schema；落后超过5000返回resync条件。未定稿的SSE叶不得领取 | E.01、E.01.02、B.06.10、B.05；代码main11ebc9d核对 |
-| K464 | K415/旧B.05.04记录声称PresenceReport已进B.04.15，但实际设计、schema/api.schema.json和gen均没有；cmd/anydoor/run.go当前NewServer也未传App，内核/产品服务尚未接生产启动；HTTP关闭前亦无SSE shutdown接缝 | 分别按既有B.04.15契约R21和B.02生产组装R21补足，当前仅登记，待会话两叶合并后改引用依据/生成物再领取；不得在API手写PresenceReport或向当前会话白名单塞生产接线。B.05.04必须等待请求schema、App生产接线及shutdown生命周期前置闭合。其余独立设计与会话验证继续，不升级为用户产品决策 | B.04.15、B.02、B.05.04、B.06.10；2026-12-09只读核对 |
+| K464 | K415/旧B.05.04记录声称PresenceReport已进B.04.15，但实际设计、schema/api.schema.json和gen均没有；cmd/anydoor/run.go当前NewServer也未传App，内核/产品服务尚未接生产启动；HTTP关闭前亦无SSE shutdown接缝 | R21裁决：① B.04.15补封闭对象PresenceReport：editing必填、去重Ulid数组，表示当前scope完整编辑集合，空数组清空；scope可选字符串，值为root或容器Ulid，省略为root；cursor可选封闭对象{x,y}图世界坐标，省略清除光标；请求不含actor，由服务端从认证Caller.Actor填入DataPresence.actor。每actor/graph/branch每秒最多2次，第3次使用既有rate_limited并带Retry-After。B.06.10负责图/branch存在、权限、scope及editing节点归属校验并发布presence；事件不落库、不新增事件/错误码，接收端按60秒无更新TTL移除临时展示。api.schema.json x-version按C.01-R17从1.1升1.2，生成物由gen验证者生成。② B.06.00的app.Open是M1唯一Engine创建入口，单次创建并封装唯一App；cmd不得另调engine.New。③ SSE关闭所有权：B.05.01 Center.Shutdown(ctx)关闭run/session订阅；B.05.03 writer响应独立Stop发一次传输层event:shutdown并Flush，沿用10秒写超时；B.05.04 Server.CloseStreams(ctx)拒绝新SSE升级、停止图流并关闭Center，新流关闭期在升级前204。B.02先CloseStreams，再http.Server.Shutdown，再App.Close/Engine及存储、平台资源清理，保持15秒总时限。C.06.03/DataPresence不变。顺序为B.04.15契约先行；E.01.02独立实施；其后B.06.10→B.05.01/.02/.03→B.05.04→B.02。B.06.00、B.02、B.04.15、B.05.01、B.05.04按R21修订并复核后保持已审，B.05.03补齐shutdown验收后复核改为已审；B.06.10作为下游卡另行编写。K464不升级为用户产品决策。 | B.04.15、B.06.00、B.02、E.01.02、B.06.10、B.05.01–.04；K461/K464 代码与设计复核 2026-12-09/10 |
 
 | K465 | W.03.07评审：A/B两次本地PATCH，B先成功设clean=最新代次，A后成功被丢弃，endWrite发现clean==wanted不再GET；响应顺序不能保证服务端最终值，现测试只覆盖旧请求失败 | 采用实施模型推荐：旧代次PATCH成功后必须推进wanted并保留dirty，所有在途写入结束后按sid合并GET最终完整Session；即使没有SSE回推也收敛，等待的共享refresh不可提前返回。W0307-T6增加反序双成功的受控Promise回归；保留旧失败回滚保护、四文件白名单和协议。先推送设计，实施方relay diff→resume --accept-docs后返工，由另一方复核 | W.03.07 §6.6、§10、T6；后端交叉评审2026-12-09 |
 
@@ -385,6 +385,7 @@
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-10 | K464 R21边界闭合：定稿PresenceReport字段与actor映射；明确B.06.00/app.Open单次创建Engine、B.05.01/.03/.04服务级关闭接缝和B.02最终关闭顺序；代码实施仍按E.01.02→B.06.10→B.05→B.02依赖串行 | 只读检查确认K415的Presence结构未落地，B.02并列组装有歧义且SSE shutdown无服务级接线；不改C.06事件载荷、不新增错误码或用户产品决策 |
 | 2026-12-09 | 新增K466并更正K462：⑪c共享接缝、note兼容、混合拖动、文案和.17两文件卡收口；W.12浏览器与W.11微基准/S5双向接收 | 设计方按真实生产源码及设施现状复查；不提前宣告浏览器/性能通过 |
 | 2026-12-09 | 新增K467：blocked文案映射按W10-T13键格式使用lowerCamel，由.07共享EngineCtx helper唯一提供，T24明确落在engine.test.ts | W.06.07领取实施时发现；不改W.10断言 |
 | 2026-12-09 | 新增K468：B0608-T3读取38条无节点上下文向量，公开安装时给非producer类型加B0608唯一前缀并一致重映射；producer系统类型用内置定义单测C2 | B.06.08实施期发现；向量和E0302-T2不变 |
