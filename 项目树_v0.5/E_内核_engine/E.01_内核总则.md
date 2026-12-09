@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 草稿 |
 | 素材 | 引01, 引03§4 |
-| 最后修改 | 2026-12-05 |
+| 最后修改 | 2026-12-09 |
 
 > 本文是内核核心接口的**唯一定义**（`P.09` K2）。`引01` §2、`引03` §4、`引_关键决定` 里的三个版本不再使用。
 
@@ -67,6 +67,9 @@ func (e *Engine) Runs() *run.Manager
 func (e *Engine) Authz() authz.Checker
 func (e *Engine) Executors() (*exec.Registry, error)
 func (e *Engine) Close(ctx context.Context) error
+
+// E.01.02 独立增量：按图/分支分发提交后的图事件；不改变 obs.Hub/EventStore。
+func (e *Engine) GraphEvents() *GraphHub
 
 type SecretResolver interface {
     Resolve(ctx context.Context, name string) (string, error)   // 只在发请求的那一刻调用（S.03-R3）
@@ -163,12 +166,14 @@ type ToolOpts struct {
 
 ### 实施归属（本规范不重复领文件）
 - `engine/engine.go`、`engine/doc.go`、`engine/opstore.go` 与 `E01-T1`–`T5` 归实施叶子 `E.01.01 内核组装`（第 ⑦ 片，`P.09` K408）。
+- `E.01.02` 独立授权 GraphHub 与生产图事件接线的兼容增量：新增可选 op.Options.GraphBus，普通提交/合并的post同时携带图ID与分支；旧Bus fallback保持；不改冻结E.01.01正文或obs.Hub/EventStore。
 - §3–4 的 `engine/exec` 根文件、能力门及 `exec/exectest` 归 `E.14.15`。`E01-T3`（无模型声明不能取 client）在该叶子实跑，与注册期 `E0301-T11` 分别验证；不是在 `schema` 放一个同名测试。
 - `tools/depcheck/rules.yaml` 与原 `E01-T1`（现 `G0301-T3`）仍归 `G.03.01`（K254）。
 
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-09 | 登记E.01.02图事件总线独立兼容增量和GraphEvents出口，保留旧Bus及obs/store合同 | P.09 K461；图事件信封缺分支上下文，生产Op未接事件源 |
 | 2026-11-24 | §1 表补全 `exec`（`obs`、`blob`）、`sched`（`exec` 的接口）、`orch`（`gen`、`graph`）、`mcp`（`gen`），与 §3、§4 的接口一致；机器可读版 `rules.yaml` 和 `E01-T1` 移到 `G.03.01` | `P.09` K254 |
 | 2026-11-27 | §3–4 收敛为 M1 签名，明确能力门、扩展边界及测试归属 | K276 已登记；K277 本轮由主线登记 |
 | 2026-12-05 | §2 改成 M1 的组装入口：接口、组装顺序和测试由新建的实施叶子 `E.01.01 内核组装` 定义；去掉 M1 没有的价格表、用量、追踪、编排、恢复；内置资产改由调用方以 `fs.FS` 传入。下级加 `E.01.01` | `P.09` K408 |
