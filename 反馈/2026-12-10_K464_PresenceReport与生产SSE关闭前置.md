@@ -11,7 +11,7 @@
 2. `C.06.03` 的 `DataPresence` 是图事件载荷，不是 HTTP 请求结构。不能从它推断请求字段、actor 来源、cursor 坐标或 scope 的信任边界与映射规则。
 3. `B.02` §5 同时写 `engine.New` 和 `app.Open`，而现有 `app.Open` 本身创建 Engine；照文档实现会重复创建。当前 `cmd/anydoor/run.go` 直接调用 `api.NewServer`，未传 `App`，也未完成 blob store 与 `app.Open` 的装配。
 4. `B.01` 要求关闭时先处理 SSE，再停止运行管理器及存储；`B.05.03` 要求服务关闭时发送 `event: shutdown`，但 `B.05.01` 的 Center、当前 `engine/obs.Hub` 与 `api.Server` 都没有服务级关闭入口。`B.02` 也没有可调用的 API 流关闭钩子。
-5. `P.09` 当前待决项记录止于 K457，尚未登记以上不一致的裁决记录。
+5. `P.09` 已登记 K464（并有相关 K461/K468 条目）；K464 已指出 PresenceReport、生产 App 与 SSE shutdown 前置不一致，但尚未裁决 PresenceReport 的字段映射和服务级关闭所有权。本报告补充本次对冻结卡与当前代码的路径级证据，不新增设计决策。
 
 ## 影响与请求
 
