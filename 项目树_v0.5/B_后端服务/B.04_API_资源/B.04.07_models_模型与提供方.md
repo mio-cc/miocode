@@ -8,13 +8,14 @@
 | 下级 | 无 |
 | 状态 | 已审 |
 | 素材 | 引09 |
-| 最后修改 | 2026-12-05 |
+| 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 列出可用模型，管理模型提供方（含密钥）、测试连接、价格表。
 
 ## 2. 不做什么
 - 不实现业务逻辑（调用内核或产品层）
+- M1 仅 GET /models；其余 §4 接口均不注册，不做网络发现、密钥管理或测试连接。
 
 ## 3. 继承的上级约束
 `B-R1`–`R4`、`B.03`、`B.04-R1`–`R4`。
@@ -42,6 +43,8 @@
 - "测试连接"的结果按提供方缓存 5 分钟。
 - 前端界面只通过 `/connections`（`C.16`，本文 §4，`P.09` K178）管理连接，包括模型提供方；本文的 `/providers` 是同一份数据的旧路径，保留给 `anydoorctl` 和别名（`C.16-R9`，`P.09` K144）。`/pricing` 仍由前端的"设置 › 预算与用量 › 价格表"使用（`W.09.02`）。
 - 删除时检查引用：扫描所有图里资源节点的 `provider` 字段。
+- M1 GET /models 等 B.06.08 和 B.04.09 合并后实施，只调用 App.Models().List；B.04.09 的 sessions.go 先交付共用 ref 检查函数。不得通过 llm.Source 调用不存在的 Providers，也不在 HTTP 层枚举配置、合并能力或调用联网 ListModels。
+- 返回 gen.Model[]：显式静态模型加演示 fake 默认模型，Ref按第一个斜线拆分，Priced=false，能力已由产品层合并，空effort省略；Models为空的提供方不伪造模型。API不回显provider配置，服务失败按500，不返回半份列表。
 
 ## 6. 不变量
 - 响应结构与 OpenAPI 声明一致
@@ -53,12 +56,12 @@
 1. 每个接口一个成功用例、一个失败用例（`B.04-R3`）
 
 ### 实施卡
-- 要建 / 要改的文件：`internal/api/models.go`、`internal/api/models_test.go`
+- 要建 / 要改的文件：`internal/api/models.go`、`internal/api/models_test.go`、`internal/api/routes.go`、`internal/api/server.go`
 - 说明：`internal/api/routes.go` 只许追加本叶子的路由（`s.handle("METHOD /api/v1/…", s.handleXxx)` 一行一条）；`internal/api/server.go` 只许给 `Deps` 追加本叶子要用的依赖字段、在 `NewServer` 里补上它的缺省值和检查。已有的路由、字段和检查一个都不改（`P.09` K406 ②）
 
 - 不许碰的文件：`schema/`、`gen/`、其他包的实现文件（只能 import 它们的导出接口）
 - 测试用例（M1，`B.04.15` §4.1）：
-  - `B0407-T2 密钥不回显、不落日志`：M1 只跑其中 `GET /models` 的部分，另断言 `GET /models` 产出的每个 `ref` 都符合 `<提供方>/<模型 id>`（按第一个 `/` 分开，两段非空），用 `sessions.go` 里的包内检查函数，不新建文件（Q8 答复）
+  - `B0407-T2 密钥不回显、不落日志`：M1覆盖GET /models成功、空数组与服务失败500，响应按B.04.15 Model[]校验；经App静态配置验证显式模型、空Models提供方、演示默认、合并能力/effort/priced和排序；每个ref用sessions.go包内函数验证，含斜线的model ID合法。响应与日志均无密钥、URL、headers、auth、keys或其他提供方配置值，断言目录调用不发上游HTTP/真实模型请求；其余提供方管理断言留后续用例。
 - 在其他叶子跑的测试用例（不算本叶子的完成条件）：
   - `B0407-T1 增删改`（M2）
   - `B0407-T3 测试连接`（M2）
@@ -72,6 +75,7 @@
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-09 | 固定M1仅GET /models及B.06.08/B.04.09依赖、静态离线目录与完整T2，顶格白名单完整登记routes/server | P.09 K461；修复旧白名单行遗漏并禁止HTTP层猜测上游模型 |
 | 2026-11-23 | §4 `/models` 写明 `effort`；新增 `count-tokens` | 第 8 棒写 `W.07.03`、`W.07.07`；`P.09` K113 |
 | 2026-11-23 | §5 写明前端只用 `/connections`，`/providers` 为旧路径 | 第 9 棒写 `W.09.04`；`P.09` K144 |
 | 2026-11-23 | §4 补 `/connections`、`/connection-types` 接口及实施卡（`C.16` 已定义、前端在用，但本文没有登记） | W 全枝复查；`P.09` K178 |
