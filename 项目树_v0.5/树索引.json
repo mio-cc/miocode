@@ -1114,6 +1114,16 @@
     "path": "E_内核_engine/E.01.01_内核组装.md"
    },
    {
+    "id": "E.01.02",
+    "name": "图事件总线接线",
+    "desc": "生产 engine.New 将已提交 Op 图事件接入实时发布源",
+    "type": "实",
+    "src": "K461",
+    "lvl": 2,
+    "children": [],
+    "path": "E_内核_engine/E.01.02_图事件总线接线.md"
+   },
+   {
     "id": "E.02",
     "name": "graph 图模型",
     "desc": "内存图模型",
@@ -1201,6 +1211,16 @@
       "lvl": 3,
       "children": [],
       "path": "E_内核_engine/E.03_schema_注册与校验/E.03.04_诊断_Diag_格式.md"
+     },
+     {
+      "id": "E.03.05",
+      "name": "Registry 目录视图",
+      "desc": "供产品目录安全枚举注册表条目及包归属",
+      "type": "实",
+      "src": "K461",
+      "lvl": 3,
+      "children": [],
+      "path": "E_内核_engine/E.03_schema_注册与校验/E.03.05_Registry_目录视图.md"
      }
     ],
     "path": "E_内核_engine/E.03_schema_注册与校验/E.03_schema_注册与校验.md"
@@ -2661,6 +2681,36 @@
       "lvl": 3,
       "children": [],
       "path": "B_后端服务/B.06_app_产品层/B.06.07_运行控制测试确定性.md"
+     },
+     {
+      "id": "B.06.08",
+      "name": "资源目录 facade",
+      "desc": "产品层注册表目录与静态模型目录（M1）",
+      "type": "实",
+      "src": "K461",
+      "lvl": 3,
+      "children": [],
+      "path": "B_后端服务/B.06_app_产品层/B.06.08_资源目录.md"
+     },
+     {
+      "id": "B.06.09",
+      "name": "会话产品服务补足",
+      "desc": "App.Sessions 与六字段 SessionUpdate（M1）",
+      "type": "实",
+      "src": "K461",
+      "lvl": 3,
+      "children": [],
+      "path": "B_后端服务/B.06_app_产品层/B.06.09_会话产品服务补足.md"
+     },
+     {
+      "id": "B.06.10",
+      "name": "图事件产品服务",
+      "desc": "HTTP/SSE 使用的图事件历史与实时服务（M1）",
+      "type": "实",
+      "src": "K461",
+      "lvl": 3,
+      "children": [],
+      "path": "B_后端服务/B.06_app_产品层/B.06.10_图事件产品服务.md"
      }
     ],
     "path": "B_后端服务/B.06_app_产品层/B.06_app_产品层.md"
@@ -2885,6 +2935,16 @@
       "lvl": 3,
       "children": [],
       "path": "W_前端实现_web/W.03_状态层/W.03.06_model_store.md"
+     },
+     {
+      "id": "W.03.07",
+      "name": "会话元数据刷新",
+      "desc": "session.updated 失效通知与完整 Session 回取",
+      "type": "实",
+      "src": "K461",
+      "lvl": 3,
+      "children": [],
+      "path": "W_前端实现_web/W.03_状态层/W.03.07_session_metadata_refresh.md"
      }
     ],
     "path": "W_前端实现_web/W.03_状态层/W.03_状态层.md"
@@ -3127,6 +3187,16 @@
       "lvl": 3,
       "children": [],
       "path": "W_前端实现_web/W.06_画布引擎/W.06.16_画布生产装配.md"
+     },
+     {
+      "id": "W.06.17",
+      "name": "生产交互装配",
+      "desc": "⑪c 交互工厂生产注入与真实组合回归",
+      "type": "实",
+      "src": "K462",
+      "lvl": 3,
+      "children": [],
+      "path": "W_前端实现_web/W.06_画布引擎/W.06.17_生产交互装配.md"
      }
     ],
     "path": "W_前端实现_web/W.06_画布引擎/W.06_画布引擎.md"

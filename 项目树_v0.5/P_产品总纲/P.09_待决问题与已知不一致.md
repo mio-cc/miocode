@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 草稿 |
 | 素材 | 摘要中的 7 处不一致 |
-| 最后修改 | 2026-12-08 |
+| 最后修改 | 2026-12-09 |
 
 > 两部分：**还没定的问题**（需要决定），和**旧文档之间的冲突**（已经裁决，写明以谁为准）。实施时遇到这里没有的新问题，按 `G.02.03` 上报，由设计方追加到本表。
 
@@ -354,6 +354,8 @@
 | K451 | B.04.03 的 T7 缺少产品层引用可见性与脱敏入口；API 层只能拿到裸 blob 存储。Q90 测试文件未逐项授权，Q91 的产品层运行错误也超出 errors.go 原来仅追加 statusOf 一行的说明 | 设计方代表裁决：① 新建 `B.06.06`，独立片 `m1-blob-visibility`，只使用现有 Engine 的公开 Store、Ops、Blobs、Authz；业务在 `internal/app/blob/`，`app.go` 只追加服务入口。② 本机调用者允许 `user:local` 与 `external:anydoorctl`；图主分支、运行快照、运行/会话事件分别按 `graph.read`、`run.read`、`trace.read` 检查。事件读取走 Store.Events，生产使用 Engine.Authz，子包测试注入 fake Checker；不修改 M1 固定授权桩、消息仓库或契约。③ 按 G.12-R7 脱敏完整内容，服务只返回脱敏后的 reader、Size、MediaType；B.04.03 保留 T7，在本片合并后处理 HTTP/Range。④ Q91 授权 B.04.03 在已白名单 errors.go 的 classify 追加 IsRunUnsupported（用 errors.As 取得 Details 并原样透传）及 IsRunNotFound 到 not_found，statusOf 追加 run_unsupported 到 422；接入 Blob 服务时只追加其 bad_request/not_found 映射，不改其他分支或兜底。B.04.03 正文保持当前领取依据，追加范围由本裁决及 Q91 留档。⑤ Q90 采用六个测试文件登记领取 stubs 的方式；LOD 保留 lod-2/lod-3 类名，用属性选择器与 visibility 实现，不改 lint 或 package.json。当前 check 脚本缺失按事实记录，前端四叶实施后统一片级验证 | `B.06.06`、`B.04.03`、`W.06.02`；沟通.md Q90/Q91；交接说明 §5.3 |
 | K459 | 第⑪c开放前发现生产 Canvas.tsx 缺 geom/pool/vp，五份已交付渲染CSS无入口；隔离模块测试与mock引擎测试不能证明生产组合有效 | 新建已审 W.06.16，独立片 m1-canvas-assembly，排在⑪b之后⑪c之前。只改 Canvas.tsx 注入已有createGeom/createPool/createViewport并统一导入node/edge/note/widgets/lod五份CSS；新增Canvas.assembly.test.tsx验证真实Canvas+六工厂、视图/LOD/资源清理。viewport内部已有background/wheel/resize，不重复装配；不改模块算法、样式内容、契约或工具。真实浏览器验收仍归W.12 | `W.06`、`W.06.16`；反馈/2026-12-09_W0616_画布生产装配缺口.md |
 | K460 | B0600-T5用孤立wait=timeout汇合节点维持活动、map遍历Pause/Resume，控制与立即失败及调用顺序竞争 | 新建已审B.06.07、独立片m1-run-control-test，仅改internal/app/runs/runs_test.go：公开Registry.Install/Executors.Register安装仅测试阻塞执行器，任何Start前完成注册，channel同步entered后按Pause→Resume→Cancel执行，复用原Cleanup；保留B0600-T5所有查询、授权、详情、错误与控制断言，在原活动控制段嵌套B0607-T1。产品实现、契约、阈值和工具均不改 | `B.06.07`、`B.06.00`；API修复27fbd76同款根因 |
+| K461 | M1 API/SSE 接口清单与可调用产品能力不匹配：B.04.06/.07/.09、B.05 SSE 没有实现；App 无目录/会话 facade；SessionPatch 只有 title/pinned；schema.View 缺类型、配方、角色卡枚举；obs.Hub 只承载 run/session；op.Options.Bus 已定义但 engine.New 没接线。C.06.04 的 `session.updated` 只允许 title/pinned/active_graph_id/updated_at，不能扩载另外三个字段 | ① 新建 E.03.05 Registry 目录枚举能力：用独立只读 CatalogView 列出 NodeDef/Type/Recipe/RoleCard 条目与 package/ref 归属、稳定排序和同一快照 hash，不改现有 View 查询语义；② 新建 B.06.08 资源目录 facade，使用该枚举和 `E.13.05 ResolveRoleCard` 提供 B.04.06 所需数据；M1 `/models` 只列静态配置明确声明的 ModelEntry（加演示 fake 默认模型），用本地 Client.Caps 合并能力，不调用网络 `ListModels`，空 models 的提供方不猜测可用模型；③ 新建 B.06.09 会话产品服务，支持 `SessionUpdate` 全六字段，保持同一 Store.Tx 内读改写和 AppendSession 原子性，完整存取不需迁移；对于事件对象未定义的 orchestrator_model / effort / last_location，仅发合法 `session.updated` 元数据失效通知（updated_at），省略字段不是清除指令，schema 不变；④ 新建 W.03.07 会话元数据失效受理：收到任何 `session.updated`（含混合已知/未知字段）后按 sid 合并 GET 完整 Session，按请求代次丢弃过期响应，失败保留 dirty 并在重连/resync/重新启用时补取；⑤ 新建 E.01.02 图事件生产源，engine.New 将 op.Options.Bus 接入独立 graphID 事件 hub，提交后发布；图流历史从已持久化 OpRecord 投影，presence/validate 等 E 级事件不落库；不改冻结 E.09.01。新建 B.06.10 图事件 facade 供 SSE 读取授权后的实时/历史来源并发布 presence。实施顺序：E.03.05 → B.06.08 → B.04.06/B.04.07；B.06.09 与 W.03.07 并行 → B.04.09；E.01.02 → B.06.10 → B.05.01（含 B.05.02/.03 后）→ B.05.04。B.04.06/.07/.09 与 B.05.01/.04 卡按各自接口收窄 M1 用例；B.05-R1 区分落库 run/session、从 Op 日志投影的图事件与不落库 presence | `B.04.06`、`.07`、`.09`、`B.04.15`、`B.05`、`.01`、`.04`、`B.06`、`.08`–`.10`、`C.06.04`、`E.01`、`.02`、`E.03`、`.05`、`E.13.05`、`E.09.01`、`W.03`、`.05`；设计方只读代码核对 2026-12-09 |
+| K462 | ⑪c 七叶卡和生产 Canvas 接线契约不完整：工厂/命令路由/lifecycle 与 Canvas.tsx 的生产注入没有分配唯一所有者，自动平移共享入口缺失，runBridge 在 bind(null)/切换到未 ready 文档时无解绑信号；W.12 没登记交互叶浏览器验收编号 | ① W.06 父文档补全模块 factory、EngineCommands 路由、pointer/autoPan、换层与换文档的订阅/逆序清理契约；明确 W.06.07 所有 auto-pan，W.06.08 复用同一控制器，交互层只调用父文档接口；② ⑪c 顺序定为 W.06.07 → .08 → .11 → .12 → .13 → .09 → .15 → 新建 .17 生产交互装配；前序叶以父文档接口编译，不跨改其他叶实现；W.06.17 唯一负责 Canvas.tsx 注入与真实组合回归，并负责 engine.bind 生命周期接缝；W.06.15 的 RunBridge 新增 `bind(BoundDoc|null)`，解绑清运行样式、flow/timer和旧订阅，未 ready/空文档不得显示旧投影；③ 七叶实施卡逐项列精确白名单、接口依赖和单元验收；Playwright/e2e/visual 验收由对应叶列编号、W.12 提供运行与浏览器基础设施并登记跨叶编号；④ W.06.15 白名单仅限其 runBridge 文件，W.06.17 白名单显式含 Canvas.tsx、Canvas.assembly.test.tsx、engine.ts/types.ts/engine.test.ts。画布 slice 记为 `m1-canvas-interact`，先完整设计并检查任务包后才领取 | `W.06`、`.07`–`.13`、`.15`、新建`.17`、`W.12`、`交接说明` §5.3；设计方只读源码核对 2026-12-09 |
 
 ### 2.1 前端线的裁决（K300–K399，前端线设计方 Gemini 追加，K269）
 | 编号 | 冲突 | 裁决（以谁为准） | 新树里落在哪 |
@@ -372,6 +374,7 @@
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-09 | 新增 K461 API/SSE 产品前置归属与六字段会话失效通知；K462 画布交互接口/生产装配归属。先定稿 B.06.09/W.03.07，其他新增节点仍待写 | 设计方只读核对代码 main 11ebc9d；不把规划当作实施完成 |
 | 2026-11-23 | §2 新增 K82–K93（写 `W.04`、`W.05` 时发现的上层不一致，均为设计方自主裁决） | 第 5 棒 |
 | 2026-11-23 | §2 新增 K94–K101（写 `W.06` 时发现的上层不一致，均为设计方自主裁决） | 第 6 棒 |
 | 2026-11-23 | §2 新增 K102–K110（写 `W.06.09`–`W.06.15` 时发现的上层不一致，均为设计方自主裁决） | 第 7 棒 |

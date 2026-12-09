@@ -5,10 +5,10 @@
 | 编号 | W.03 |
 | 类型 | 实施 |
 | 上级 | W 前端实现 web/ |
-| 下级 | W.03.01 graph store、W.03.02 view store、W.03.03 ui store、W.03.04 run store、W.03.05 session store、W.03.06 model store |
+| 下级 | W.03.01 graph store、W.03.02 view store、W.03.03 ui store、W.03.04 run store、W.03.05 session store、W.03.06 model store、W.03.07 会话元数据刷新 |
 | 状态 | 已审 |
 | 素材 | 设18 §1.3、§3、§5（按 Next.js 写的旧版，只作参考，`P.09` K9）；demo `设计规范_v0.3/src/22_state.js`；demo v0.5（v0.5.11）`32_sessions.js`、`28_run.js`、`29_model.js`、`39_monitor.js` |
-| 最后修改 | 2026-11-27 |
+| 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 `web/src/state/`：前端所有"服务器数据"和"界面状态"的唯一存放处——六个 zustand store、会话工作区（`SessionWorkspace`）、三条事件流到各 store 的路由，以及组件和画布引擎读这些数据的方式。
@@ -138,6 +138,8 @@ export type StateDeps = {
 ### 4.4 会话工作区
 `SessionWorkspace` = 一个会话在前端的整套现场：会话级的 run store，当前图的 graph / model / view store，对话（session store 里按会话存一份），以及 `W.05` 为当前图建的 Op 队列。最多保留 5 个；只有当前工作区连事件流。接口、创建 / 复用 / 释放、事件流开关时机全部在 `W.03.05` §4.3、§6.4–§6.6 定义。
 
+`W.03.07` 独立承接会话完整元数据回取：SessionIngest 新增 refreshSessionMetadata / invalidateSessionMetadata，工作区激活、重新启用、会话流 resync/reconnect 与本地 PATCH 竞态均按该叶处理。W.03.05 设计保持冻结，既有 sessionStore/workspace 的兼容代码增量由新叶精确白名单授权。
+
 ### 4.5 目录 store（应用级，`P.09` K81）
 节点类型注册表、可用模型、设置是全局只读数据，六个叶子都不管。实现文件和测试写在 `W.03.05` 的实施卡里。
 ```ts
@@ -256,7 +258,7 @@ export function createHubStore(o: { client: RestClient; catalog: CatalogStoreApi
 | 运行流 | `estop.triggered`、`estop.released` | session 的急停状态 |
 | 运行流 | `orch.tool_call` | model `activity`（运行中的编排者的光标） |
 | 运行流 | `resync`、`engine.illegal_transition` | run 重新拉快照；后者只记 `console.warn` |
-| 会话流 | `session.updated`、`session.graph_attached`、`session.graph_detached` | session 的会话列表项 |
+| 会话流 | `session.updated`、`session.graph_attached`、`session.graph_detached` | session 的会话列表项；任意 session.updated 另由 W.03.07 按 sid 合并 GET 完整 Session，不能只靠事件回填六字段 |
 | 会话流 | `message.*`、`chat.status` | session 的对话 |
 | 会话流 | 连上（`onOpen.reconnected=true`）、`resync` | session 重新拉 `status='streaming'` 的消息；`resync` 时整页重拉（`W.03.05` §6.2） |
 
@@ -324,6 +326,7 @@ export function createHubStore(o: { client: RestClient; catalog: CatalogStoreApi
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-09 | 登记 W.03.07 独立元数据刷新职责，任意 session.updated 完整回取及工作区激活/重连接缝 | P.09 K461；保持 W.03.05 冻结，以新叶授权兼容增量 |
 | 2026-11-23 | §4.3 按 `W.04` 定稿补齐：`Query`、`getText`、`download`、`NetError`、`retryAfterMs`、`StreamState`、`onOpen.reconnected`、`onState`、`onError`；§6.2 补图协同流连上 / `resync`、会话流重连三行；§4.5 目录 store 加数据类型 `types` | 写 `W.04`、`W.05` 时对齐（`P.09` K83、K90） |
 | 2026-11-23 | §4.2 新增 `useAppStores()`（画布引擎需要 ui、catalog 的 store 实例） | `P.09` K98（写 `W.06.01` 时发现缺口） |
 | 2026-11-23 | 预览浮层不再算画布实例（view 行、`CanvasStores.selectionKey` 注释、生命周期表）；运行状态路径写为 `live.subscribe` | `P.09` K103、K108（第 7 棒） |
