@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W 前端实现 web/ |
 | 下级 | W.12.01 ESLint 测试资源降峰修复 |
-| 状态 | 冻结 |
+| 状态 | 已审 |
 | 素材 | 引12（只作参考）；`G.06.04` §1；`U.20`；设计规范 v0.3 `test_core.js`、`test_smoke.js`、`check_syntax.js` 与 `U.20` 补充第 1 条（只靠 Node 假 DOM 冒烟测试的教训）；`P.09` K172–K176、K300 |
-| 最后修改 | 2026-12-08 |
+| 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 前端测试怎么落地：`web/tests/` 的目录与命令；Vitest 的配置（环境分配、两个时区、测试启动文件）；共用测试工具 `web/tests/kit/`（各叶子共用的假对象、组件渲染、共用测试向量的读取）；自定义 lint 规则的测试；端到端测试的运行方式（启动真实 `anydoor --fake-llm`、准备数据、网络隔离、浏览器矩阵）；视觉回归（截图矩阵、基础组件陈列页、截图基线和更新规则）；测试编号的写法与核对；CI 用到的命令和产物。
@@ -283,6 +283,15 @@ export const tag: { chromiumOnly(reason: string): string };   // 只在 Chromium
   - `W0605-T12 画布 LOD 视觉`：第⑪b 片 W.06.05 提供实现，第⑫片 W.12 在 Playwright 视觉基础设施完成后验收。
   - `W0603-T17 节点视觉`：第⑪b 片 W.06.03 提供实现，第⑫片 W.12 在 Playwright 视觉基础设施完成后验收。
   - `W0604-T12 连线视觉`：第⑪b 片 W.06.04 提供实现，第⑫片 W.12 在 Playwright 视觉基础设施完成后验收。
+  - `W0607-T20 选择拖动端到端`：第⑫片 W.12 持有并执行 `web/tests/e2e/canvas-select-drag.spec.ts`，覆盖 W.06.07 §10 验收1–5、7。
+  - `W0608-T15 连线端到端`：第⑫片 W.12 持有并执行 `web/tests/e2e/canvas-link.spec.ts`，覆盖 W.06.08 §10 验收1–6。
+  - `W0609-T19 键盘端到端`：第⑫片 W.12 持有并执行 `web/tests/e2e/canvas-keyboard.spec.ts`，覆盖 W.06.09 §10 验收1–8。
+  - `W0611-T13 整理端到端`：第⑫片 W.12 持有并执行 `web/tests/e2e/canvas-tidy.spec.ts`，覆盖 W.06.11 §10 验收1、2、6。
+  - `W0612-T13 小地图视觉`：第⑫片 W.12 持有并执行 `web/tests/visual/canvas-minimap.spec.ts`，覆盖 W.06.12 §10 验收1、3，4配色×明暗。
+  - `W0613-T16 子图端到端`：第⑫片 W.12 持有并执行 `web/tests/e2e/canvas-nest.spec.ts`，覆盖 W.06.13 §10 验收1、4、5、6，保留三层示例图。
+  - `W0613-T17 子图视觉`：第⑫片 W.12 持有并执行 `web/tests/visual/canvas-nest.spec.ts`，截取转场第1/12帧。
+  - `W0615-T16 运行端到端`：第⑫片 W.12 持有并执行 `web/tests/e2e/canvas-run.spec.ts`，覆盖 W.06.15 §10 验收2–7。
+- 递延接收说明：上面⑪b/⑪c编号只登记到第⑫片，不是第⑧片当前 ownTests。W.06.17 提供真实 Canvas/模块装配和组合单测；浏览器 spec、runner、fixture、截图基线与真实生产App/API/SSE就绪后，W.12 按R21另出第⑫片完整实施卡/精确白名单再领取，当前这张第⑧片卡不能用于领取浏览器实现。W.12 的冻结仅代表单元设施交付；这些编号未执行前均为待验收，不能以Vitest/jsdom通过记为浏览器通过。
 - 允许使用的依赖：§4.5 及主线按上报单登记进 `G.10` §3.4 与 `tools/deps/allow.txt` 的前端开发依赖（`react`、`react-dom`、`vite`、`typescript`、`eslint`、`typescript-eslint`、`eslint-plugin-react-hooks`、`eslint-plugin-react-refresh`、`stylelint`、`prettier`、`vitest`、`jsdom`、`ajv`、`@vitejs/plugin-react`、`@types/react`、`@types/react-dom`、`@types/node`、`@eslint/js`、`globals`）。
 - 禁止事项：`G.02.05` 全部（特别是 R1、R4、R28、R30、R34）；另：不引入未登记测试库；单元测试不连外部网络；不在测试里写固定等待时间；不为了通过而放宽或跳过测试。
 - 完成标志：`G.14` 全部条件；本片测试用例全部通过，`pnpm -C web lint`、`pnpm -C web test`、`pnpm -C web build` 与 `go run ./tools/relay check W.12` 全部通过。
@@ -290,6 +299,7 @@ export const tag: { chromiumOnly(reason: string): string };   // 只在 Chromium
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-09 | 按R21暂回已审，补K466的⑪c八项跨叶浏览器接收编号、spec所有权与第⑫片前置；第⑧片单元实施卡/代码/ownTests均不变。定向diff复查确认仅新增递延归属后可accept并恢复该单元交付的冻结 | W.06.17仅生产装配与真实模块组合；浏览器未实现，不能记为已通过 |
 | 2026-11-23 | 首版 | 第 10 棒；`P.09` K172–K176 |
 | 2026-11-26 | 状态改为"已审"；实施卡按 `G.02.06-R24` 重写，拆分 M1 第 ⑧ 片与第 ⑨/⑩/⑫ 片范围，明确替换 `web/package.json`、`tsconfig.json`、`scripts/stub.mjs` 桩 | M1 第 ⑧ 片 `m1-web-base` 复查（`P.09` K300） |
 | 2026-11-26 | 状态改为"冻结"：M1 第 ⑧ 片 `m1-web-base` squash 合并进代码仓库 `main`，提交 `946ea537a25e22e9d2c18962aa659abab71613ef`（`G.02.06-R21`） | 独立交叉评审与复核通过（`docs/relay/m1-web-base.review.md`）；Codex 合并推送 |

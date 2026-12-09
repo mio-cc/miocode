@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 草稿 |
+| 状态 | 已审 |
 | 素材 | demo v0.4 `29_nest.js`（`originOf`、`setOrigin`、`openPeek`、`renderParent`）与 `08_layout.css`（`hxDive`、`hxSurface`）；demo v0.5（v0.5.10）`29_nest.js`（预览浮层、"里面还有"、父图位置卡描边当前节点）；ADR-009；`P.09` K103、K104、K109 |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 画布引擎里子图的三种打开方式和位置感知（ADR-009）：预览浮层（只读简化图，可以继续往下预览）、进入 / 返回的转场与返回后的选中闪烁、跨层定位（撤销后、监控页步骤、"看这里"）、父图位置卡里的缩略图；以及切换会话时的进入转场（`U.09.04-R5`）。
@@ -57,7 +57,7 @@ export const LOCATE_TIMEOUT = 3000;                       // 等待换层完成�
 export const LOOK_MS = 2000;                              // "看这里"：其余节点变淡的时长（U.10.05 §2）
 ```
 ```ts
-// web/src/canvas/core/types.ts 的补充（W.06 §4.2，K104）
+// web/src/canvas/core/types.ts 已有事件（W.06 §4.2，K104；本叶只消费，不改types.ts）
 // EngineEvents 新增：'tree.locate': { scope: Scope }   —— 预览浮层的"在结构树中定位"；W.07.02 订阅后展开左栏结构区并让那一行闪 900ms（U.10.05 §2）
 ```
 
@@ -111,7 +111,8 @@ div.hx-peek[role=dialog][aria-label="{名称} 的预览"]    style: transform: t
 | 点"进入编辑"或按 `Enter` | `emit('nav.enter', {containerId: path 的最后一个})`；浮层随换层关闭。跨多层也只发一次（`W.02.01` §6.1：直达只 push 一条） |
 | 点"在结构树中定位" | `emit('tree.locate', {scope: path 的最后一个})`（K104） |
 | 点关闭、按 `Esc` | `closePeek()` |
-- 浮层的 `click`、`pointerdown`、`wheel` 监听挂在浮层元素自己身上（一个浮层一组，随浮层创建和移除）；`W.06.07` 的根元素路由对 `hx-canvas-ui` 里的目标返回 `ignore`（`W.06.07` §6.1 第 2 行），两边不会同时处理。
+- 模块构造时文档可为空；通过 `life.onBind` 为当前 ready 文档建立 graph/view/run 订阅。`onBind(null)` 关闭预览、注销 overlay、清位置卡、取消转场/定位/计时器和旧订阅；新绑定重新订阅，不重用旧状态。`onScope` 先清旧交互，转场仍只由引擎按 `beforeSwitch` / `afterSwitch` 调用一次；`onFull` 清预览和旧定位后按新图重画。`onInterrupt` 只提前清除 look 的 dim，不提交 Op。旧 Promise、动画完成和定时回调检查绑定代次；dispose 退订 life/theme/store 并解除位置卡挂载。
+- 浮层的 `click`、`pointerdown`、`wheel` 监听挂在浮层元素自己身上（一个浮层一组，随浮层创建和移除）；`W.06.07` 的根元素路由对 `hx-canvas__ui` 里的目标返回 `ignore`（`W.06.07` §6.1 第 2 行），两边不会同时处理。
 - 预览是只读的：浮层里不能选中、拖动、编辑（`U.13.06-R1`）；简化图上没有可编辑元素。
 
 ### 6.3 预览的刷新与关闭
@@ -164,6 +165,7 @@ div.hx-peek[role=dialog][aria-label="{名称} 的预览"]    style: transform: t
 - 预览浮层不创建第二个画布引擎、不建 view store、不写 localStorage（K103）。
 - 转场只改 `scene.world` 的 `translate`、`scale`、`opacity`，结束后三者回到 `0 0`、`1`、`1`；`transform` 始终只由 `W.06.02` 写。
 - 引擎自己不改当前层：所有换层都经 `nav.enter` / `nav.leave` → URL → `W.06` §6.4。
+- sel.set仅列nodeIds的示例实际补齐edgeIds/noteIds空数组，按完整SelectionApi调用。
 - 返回上一层后，选中集合恰好是刚离开的那个容器节点（`selectionKey ≠ null` 时）。
 
 ## 8. 错误处理
@@ -191,8 +193,8 @@ div.hx-peek[role=dialog][aria-label="{名称} 的预览"]    style: transform: t
 7. 切换到另一个会话：画布从中心放大淡入，时长 `--hx-t-3`（`U.09.04-R5`）。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/core/nest/index.ts`、`peek.ts`、`transition.ts`、`locate.ts`、`card.ts`、`nest.css`，以及 `peek.test.ts`、`transition.test.ts`、`locate.test.ts`、`card.test.ts`；`web/tests/e2e/canvas-nest.spec.ts`；`web/tests/visual/canvas-nest.spec.ts`（转场第 1 帧、第 12 帧截图）。
-- 不许碰的文件：`web/src/routes/`（只发引擎事件）、`web/src/panels/`（父图位置卡外框、结构树在 `W.07`）、`render/`、`interact/`、`view/`（只调用 `vp` 和 `animate.ts` 的纯函数）、`minimap/`、`web/src/state/`。
+- 要建 / 要改的文件：`web/src/canvas/core/nest/index.ts`、`web/src/canvas/core/nest/peek.ts`、`web/src/canvas/core/nest/transition.ts`、`web/src/canvas/core/nest/locate.ts`、`web/src/canvas/core/nest/card.ts`、`web/src/canvas/core/nest/nest.css`、`web/src/canvas/core/nest/peek.test.ts`、`web/src/canvas/core/nest/transition.test.ts`、`web/src/canvas/core/nest/locate.test.ts`、`web/src/canvas/core/nest/card.test.ts`。
+- 不许碰的文件：`web/src/routes/`、`web/src/panels/`、`web/src/canvas/core/render/`、`web/src/canvas/core/interact/`、`web/src/canvas/core/view/`、`web/src/canvas/core/minimap/`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/engine.ts`、`web/src/lib/i18n/zh.ts`、`web/src/state/`。
 - 函数签名：见 §4。
 - 测试用例（jsdom；假 `Element.prototype.animate` 记录关键帧；假时钟；假 `keys`）：
   - `W0613-T1 classify`：根 → 闭环迭代 → `enter`、`via=闭环迭代`；第 3 层 → 根 → `return`、`via=闭环迭代`；根 → 第 3 层 → `enter`、`via=闭环迭代`；两个兄弟子图之间 → `jump`
@@ -209,13 +211,16 @@ div.hx-peek[role=dialog][aria-label="{名称} 的预览"]    style: transform: t
   - `W0613-T12 locate 跨层`：当前在第 3 层，`locate({scope:'root', nodes:[a]})` → 发 `nav.leave{to:'root'}`；模拟换层完成 → `vp.reveal` 1 次、`flash(a)` 1 次；3 秒内没换层 → 丢弃
   - `W0613-T13 看这里`：`highlight([a],'look')` → 其余节点 `dim`、a 闪 2 次；2 秒后 `dim` 全部去掉
   - `W0613-T14 父图位置卡`：第 2 层时 `paint` 收到 `scope=root`、`mark=闭环迭代`；根图时清空；点 canvas → `nav.leave{to:'root'}`；解除挂载后 `ResizeObserver` 断开
-  - `W0613-T15 会话切换`：`docSwitched()` → 以画布中心为原点、时长 `--hx-t-3`；第一次绑定不播
-  - `W0613-T16 端到端`：§10 验收 1、4、5、6（Playwright，`anydoor --fake-llm`，示例图含三层）
-- 允许使用的依赖：无运行时依赖（Web Animations API 为浏览器内置）；测试用 `vitest`、`jsdom`、`@playwright/test`。
+  - `W0613-T15 会话与生命周期`：`docSwitched()` 以画布中心为原点、时长`--hx-t-3`，第一次绑定不播；构造doc为空安全；null、scope/full清预览/overlay/旧定位/动画，旧Promise或timer不能改新图，bind ready后重建当前订阅；dispose释放life/theme/store和位置卡。
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `W0613-T16 端到端`：第⑫片 W.12 在生产应用及 Playwright 基础设施就绪后执行§10验收1、4、5、6（示例图含三层）；spec `web/tests/e2e/canvas-nest.spec.ts`。
+  - `W0613-T17 视觉`：第⑫片 W.12 在生产应用及视觉设施就绪后截取转场第1帧、第12帧；spec `web/tests/visual/canvas-nest.spec.ts`。两条 spec 均由 W.12 持有并执行。
+- 允许使用的依赖：无运行时依赖（Web Animations API 为浏览器内置）；本叶单元测试用 `vitest`、`jsdom`。浏览器验收由第⑫片 W.12 接收。
 - 禁止事项：`G.02.05` 全部（特别是 R23、R24、R25）；另：不直接改 URL 或调用路由；不为预览浮层创建 `CanvasEngine` 或 view store；转场不写 `transform`、不逐个节点动画（`U.07.02-R1`）；预览里不提供任何编辑入口。
-- 完成标志：`G.14` 全部条件；§10 七条验收通过。
+- 完成标志：`G.14` 全部条件；本叶单元测试 `W0613-T1`–`T15` 通过。浏览器和视觉验收由第⑫片 W.12 执行 `W0613-T16`、`W0613-T17`。
 
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-09 | K466：共享接口/life/文案由.07提供，精确白名单、单元与跨叶编号收口；生产组合由.17，浏览器归W.12第⑫片、性能归W.11 | ⑪c开工复查；不以单元通过代替浏览器或性能验收 |
 | 2026-11-23 | §8 写明共用文案键 `common.scopeGone` | 第 10 棒写 `W.10`；`P.09` K159 |

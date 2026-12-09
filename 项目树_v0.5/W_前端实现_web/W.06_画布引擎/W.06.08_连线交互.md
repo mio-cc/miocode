@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 草稿 |
+| 状态 | 已审 |
 | 素材 | 设09（连线交互、类型提示、吸附）；demo `设计规范_v0.3/src/25_pointer.js`（`startLink`、`frameLink`、`endLink`、连线悬停按钮）；demo v0.5 `25_pointer.js`；`P.10` 里 Flyde、ComfyUI 的端口与连线交互（只参考行为，ADR-010） |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 画布上建立、改接、断开连线的全部指针交互：从输出端口拖出预览线、兼容端口高亮与不兼容端口变暗、吸附、类型不兼容的原因提示、松开后连线或替换、从已连接的输入端口拔出改接、拖到空白处打开快速添加、`Alt` + 点击断开端口上的全部连线、悬停连线时的中点"插入节点 / 删除"按钮；并给键盘连线（`W.06.09`）和快速添加（`W.06.07`）提供 `LinkApi`。
@@ -29,16 +29,12 @@
 ## 4. 接口
 ```ts
 // web/src/canvas/core/interact/link.ts
-export function createLink(ctx: EngineCtx): LinkApi & {
-  begin(ref: PortRef, dir: 'in' | 'out', s: Pt, alt: boolean): boolean;   // W.06.07 按到端口时调用；返回 false = 不进入拖线（只读、LOD 3、Alt 断开已处理）
-  move(s: Pt): void;  end(s: Pt): Promise<void>;  cancel(): void;
-  dispose(): void;
-};
+export function createLink(ctx: EngineCtx): LinkCtl & { dispose(): void }; // 内部创建一个edgeTools，转发hover/clickTool；dispose逆序释放
 export const BAD_HINT_R = 12;           // 不兼容端口的提示半径，屏幕像素
 export const CAND_BUDGET_MS = 4;        // 每帧计算候选端口的时间上限
 
 // web/src/canvas/core/interact/edgeTools.ts —— 悬停连线的中点按钮
-export function createEdgeTools(ctx: EngineCtx): { dispose(): void };
+export function createEdgeTools(ctx: EngineCtx): Pick<LinkCtl, 'hover' | 'clickTool'> & { dispose(): void };
 export const TOOLS_HIDE_DELAY = 260;    // 离开连线和按钮后多久隐藏，毫秒
 ```
 `LinkApi`（`W.06` §4.4）：`targets(from)` 当前层所有可能的目标输入端口和预检结果；`connect(from, to, {replacing?})`；`disconnectPort(ref, dir)`；`firstFit(type, def, dir)`。
@@ -86,9 +82,10 @@ type LinkDrag = {
 | 不兼容的端口上 | 什么都不做 | 恢复原线 |
 | 按下后没移动（< 3px） | 取消 | 取消，恢复原线 |
 - `connect`：`OpDraft` = `connect{edge:{id: deps.newId(), from, to}}`；一次 `dispatch`。结果 `applied` / `merged` 且预检带 `replaces` → 提示"已替换原来的连线"，带"撤销"（调 `ops.undo()`，`done` 后 `cmd.locate`）。
-- 结果 `blocked`（服务端前的本地预检没通过，比如拖动期间图变了）→ 在指针旁显示原因 1.6 秒。
+- 结果 `blocked`（服务端前的本地预检没通过，比如拖动期间图变了）→ 在指针旁显示原因1.6秒：重新canConnect取得失败预检则用其textKey/vars，否则按W.06§4.5映射result.reason，不读取不存在的result.textKey。
 - 清理：去掉全部 `is-cand`、`is-dim`、`is-snap`、`is-src`、标签和原因提示；`edges.preview(null)`；被隐藏的原线恢复显示（提交后由图的变化删除它）。
 - `Esc`（`pointer.cancel`）→ `cancel()`：同"按下后没移动"。
+- 经 `life.onBind` 管理当前 graph 订阅，`onBind(null)`、`onScope`、`onFull` 均取消拖线、恢复旧原线、关闭中点按钮并清隐藏 timer；旧异步结果/帧按绑定代次失效。清理使用保存的旧文档/层；dispose 解除 life/store 订阅。hover/clickTool 不另挂根监听，均由 pointer 委托调用。
 
 ### 6.4 `disconnectPort(ref, dir)`
 把这个端口上的全部连线（输入端口：连到它的；输出端口：从它出发的）放进一次 `dispatch(disconnect{ids})`；没有连线 → 什么都不做。成功后提示"已断开 N 条连线" + 撤销。右键菜单的"断开全部连线"（`U.13.05` §1）也调这里。
@@ -134,9 +131,10 @@ type LinkDrag = {
 7. 自动展开的连线吸附时显示"逐项执行"。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/core/interact/link.ts`、`edgeTools.ts`、`link.css`（候选、吸附光环、标签、原因提示、中点按钮），以及 `link.test.ts`、`edgeTools.test.ts`；`web/tests/e2e/canvas-link.spec.ts`。
-- 不许碰的文件：`interact/pointer.ts`、`select.ts`、`drag.ts`、`keyboard.ts`、`render/`、`geom/`、`web/src/ops/`（只调用 `OpsApi`）、`web/src/state/`、`web/src/panels/`。
-- 函数签名：见 §4。
+- 要建 / 要改的文件：`web/src/canvas/core/interact/link.ts`、`web/src/canvas/core/interact/edgeTools.ts`、`web/src/canvas/core/interact/link.css`、`web/src/canvas/core/interact/link.test.ts`、`web/src/canvas/core/interact/edgeTools.test.ts`。
+- 不许碰的文件：`web/src/canvas/core/interact/pointer.ts`、`web/src/canvas/core/interact/select.ts`、`web/src/canvas/core/interact/drag.ts`、`web/src/canvas/core/interact/keyboard.ts`、`web/src/canvas/core/render/`、`web/src/canvas/core/geom/`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/engine.ts`、`web/src/lib/i18n/zh.ts`、`web/src/ops/`、`web/src/state/`、`web/src/panels/`。
+- 函数签名：见 §4 的 `LinkCtl`（W.06.07 先提供并冻结）；本叶不得修改 `types.ts`、`engine.ts`、`pointer.ts`。自动平移只在运行时调用共享 `ctx.pointer?.autoPan`，不自建计时器或第二套边缘滚动；不得在 factory 构造时缓存 `ctx.pointer`，因为该模块在 pointer 路由之前创建。`createLink` 自行创建 `edgeTools` 并转发 `hover/clickTool`；根 pointer 的委托 click 先调用 `ctx.link?.clickTool(target)`，消费按钮 click 后不得继续触发空白选择/平移。
+
 - 测试用例（jsdom；假 `ops.canConnect` 按测试表返回；假 `geom`）：
   - `W0608-T1 开始`：输出端口 → 进入拖线；无连线的输入端口 → `begin` 返回 false；只读或 LOD 3 → false
   - `W0608-T2 候选分帧`：400 个输入端口、`canConnect` 每次 0.02ms → 第一帧算 ≤ 200 个，3 帧内可见范围全部算完；兼容的有 `is-cand`、不兼容的有 `is-dim`
@@ -147,12 +145,18 @@ type LinkDrag = {
   - `W0608-T7 改接`：拔出 e1 接到另一端口 → 一次 `dispatch([disconnect e1, connect 新])`；接回原端口 → 不 dispatch，e1 恢复显示
   - `W0608-T8 拔出到空白`：→ `dispatch(disconnect e1)`、提示"已断开连线"
   - `W0608-T9 拖出到空白`：→ `quickAdd.open` 带 `from.port`、`from.type`，不 dispatch
-  - `W0608-T10 取消`：`cancel()` → 无 dispatch，所有标记、预览、提示被清掉
+  - `W0608-T10 取消`：`cancel()` → 无dispatch，所有标记/预览/提示清掉；null bind、scope/full同样取消并清中点按钮timer；旧回调不写新图，dispose后life/store退订
   - `W0608-T11 Alt 断开`：端口上 3 条连线 → 一次 `dispatch(disconnect{ids: 3 个})`，提示"已断开 3 条连线"
   - `W0608-T12 firstFit`：`fits` 假实现下，`方案@1` 对 Agent 的输入 → 第一个能接的端口名；`上下文包@1` → `context`；没有能接的 → null
   - `W0608-T13 中点按钮`：悬停连线 → 两个按钮出现在中点；离开 260ms 后消失；"×" → `dispatch(disconnect)`；"+" → `quickAdd.open{insert}`；只读 → 不出现按钮
   - `W0608-T14 源节点被删`：拖线中 `change` 删除源节点 → 下一帧取消
-  - `W0608-T15 端到端`：§10 验收 1–6（Playwright，`anydoor --fake-llm`，用 `assign_vectors.json` 里的类型构造测试图）
-- 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`、`@playwright/test`。
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `W0608-T15 端到端`：第⑫片 W.12 在生产应用与 Playwright 基础设施就绪后执行本叶§10验收1–6；spec `web/tests/e2e/canvas-link.spec.ts`，W.12 持有并执行。
+- 允许使用的依赖：无运行时依赖；本叶单元测试用 `vitest`、`jsdom`。
 - 禁止事项：`G.02.05` 全部（特别是 R3、R6）；另：不在前端自己写类型兼容规则（只用 `canConnect`、`fits`）；拖线中不 dispatch；不跨层连线；不用 `event.target` 判断松开在哪个端口（用几何吸附）。
-- 完成标志：`G.14` 全部条件；§10 七条验收通过。
+- 完成标志：`G.14` 全部条件；本叶单元测试 `W0608-T1`–`T14` 全部通过。生产浏览器验收由第⑫片 W.12 执行 `W0608-T15`。
+
+## 变更记录
+| 日期 | 变更 | 原因 |
+|---|---|---|
+| 2026-12-09 | K466：共享接口/life/文案由.07提供，精确白名单、单元与跨叶编号收口；生产组合由.17，浏览器归W.12第⑫片、性能归W.11 | ⑪c开工复查；不以单元通过代替浏览器或性能验收 |

@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 草稿 |
+| 状态 | 已审 |
 | 素材 | 引09 §5（`runBridge`：按帧合并、只改 class / 文本 / scaleX）；demo `设计规范_v0.3/src/28_run.js`（`paint`、`paintEdge`、连线是否激活 `active`）；`C.06.02` §9；`P.09` K108 |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 运行桥 `RunBridge`（`P.06` §10）：订阅 run store 的实时投影，把运行流的高频变化按帧合并，在 `run` 阶段写进当前层的节点（状态、进度、状态脚、耗时、"上次"）和连线（完成、未激活、流动），并按 400ms 节奏刷新容器节点的缩略图；等待审批的计时每秒更新一次。
@@ -31,7 +31,8 @@
 ```ts
 // web/src/canvas/core/runBridge.ts
 export function createRunBridge(ctx: EngineCtx): {
-  resync(): void;               // 当前层全部节点、连线按投影重写一遍：绑定文档、换层（W.06 §6.4 第 2 步，K104）、LiveDelta 'reset'
+  bind(doc: BoundDoc | null): void; // 切换订阅目标并清理旧投影；全量 resync 由引擎在 struct 同步后调用
+  resync(): void;               // 当前绑定文档的当前层按投影重写一遍；换层、LiveDelta 'reset'
   dispose(): void;
 };
 export const FLOW_MAX = 30;             // 同时流动的连线上限（U.07.03-R1）
@@ -52,12 +53,15 @@ export function isLast(cur: CurrentRun | null): boolean;                        
 ## 5. 数据结构
 ```ts
 // 模块内部
-dirtyNodes: Set<Ulid>;              // 本帧要重写的节点
-dirtyEdges: Set<Ulid>;              // 本帧要重写的连线（端点节点状态变了）
-flows: Map<Ulid, number>;           // 正在流动的连线 → 最后一次 edge.flow 的时间（插入顺序 = 活跃顺序）
-deferred: Set<Ulid>;                // 被视口裁剪、等 onReveal 再写的节点
-waiting: Set<Ulid>;                 // 当前层处于 waiting 的节点（驱动每秒计时）
-containers: Map<Ulid, ScopeStatus>; // 当前层容器节点上次的汇总状态（决定是否刷新缩略图）
+binding: { generation: number; doc: BoundDoc | null };  // bind 时 generation 递增；旧帧任务据此失效
+paintedNodes: Set<Ulid>;              // 本模块最近写入过非空运行态的元素，解绑时清除并移除
+paintedEdges: Set<Ulid>;              // 本模块最近写入过非 idle 运行态的连线，解绑时清除并移除
+dirtyNodes: Set<Ulid>;                // 本帧要重写的节点
+dirtyEdges: Set<Ulid>;                // 本帧要重写的连线（端点节点状态变了）
+flows: Map<Ulid, number>;             // 正在流动的连线 → 最后一次 edge.flow 的时间（插入顺序 = 活跃顺序）
+deferred: Set<Ulid>;                  // 被视口裁剪、等 onReveal 再写的节点
+waiting: Set<Ulid>;                   // 当前层处于 waiting 的节点（驱动每秒计时）
+containers: Map<Ulid, ScopeStatus>;   // 当前层容器节点上次的汇总状态（决定是否刷新缩略图）
 timers: { flow: number | null; wait: number | null };   // setTimeout / setInterval 句柄；空闲时都为 null
 ```
 - `NodeRunLook` 由本文按 `ExecState` 算出；`W.06.03` 在元素上缓存上一次写入的值，值相同不写 DOM（`W.06.03` §5.1）。
@@ -65,7 +69,7 @@ timers: { flow: number | null; wait: number | null };   // setTimeout / setInter
 ## 6. 行为
 
 ### 6.1 订阅与合并（`G.06.02-R4`、`U.17` §1）
-1. 绑定文档时：`run = doc.stores.run`；为 null（没有运行信息的画布）→ 本模块什么都不做。订阅 `run.live.subscribe(batch)`（`W.03.04` §4：每个事件同步回调一次）和 run store 的 `tick`、`current`（选择器 + 引用相等）。
+1. `bind(doc)` 若传入与当前绑定相同的非空 `BoundDoc`，不重复订阅；其他调用先解除旧 live/store 订阅、递增 binding generation、取消 flow/wait 定时器，按 §6.7 清除旧投影和脏集合，再记录新目标。清理在引擎切换 `ctx.doc()` 和 DOM 池之前执行，使用本模块记录的旧文档元素 ID，不能查询新图来猜旧元素。`doc=null` 或 `doc.stores.run=null` 时保持未绑定，不保留旧投影。有效 run store 绑定后订阅 `run.live.subscribe(batch)` 及 `tick/current`；本方法不自行调 `resync`，由引擎在新文档 `nodes/edges.sync` 完成后调用 `resync()`。
 2. `batch` 里每个增量只记脏数据，不写 DOM：
    | `LiveDelta` | 记录 |
    |---|---|
@@ -76,7 +80,7 @@ timers: { flow: number | null; wait: number | null };   // setTimeout / setInter
    然后 `frame.request('run', flush)`：一帧内任意多个事件只合并成一次写入（`B.05.03` §2：前端不节流、按帧合并）。
 3. `flush`（`run` 阶段）：对 `dirtyNodes` 里每个节点：`lod.visible(id)` 为假 → 放进 `deferred`；否则 `nodes.setRun(id, lookOf(…))`。对 `dirtyEdges`：`edges.setRun(id, edgeLook(…))`。对 `flows`：§6.4。清空脏集合。
 4. `lod.onReveal(ids)`：`deferred` 里的这些节点补写一次（`W.06.05` §6.3 第 4 步）。
-5. `resync()`：`dirtyNodes` = 当前层全部节点，`dirtyEdges` = 当前层全部连线，`flows` 清空（并对之前流动的连线 `setFlow(false)`），`containers` 清空，`request('run')`。绑定文档、换层（`W.06` §6.4 第 2 步之后）、`reset` 增量、当前运行换了（`currentId` 变化）时调用。
+5. `resync()`：`dirtyNodes` = 当前层全部节点，`dirtyEdges` = 当前层全部连线，`flows`/waiting/deferred/containers 清空并取消旧flow/wait timer；将之前流动的连线加入待清理集合，统一在下一次 `run` flush 关闭，然后按当前投影重建waiting/timer。换层（`W.06` §6.4 DOM 同步后）、`reset` 增量、当前运行换了（`currentId` 变化）时调用；resync本身不写DOM。
 
 ### 6.2 节点外观（`lookOf`）
 | 字段 | 来源 |
@@ -119,11 +123,12 @@ timers: { flow: number | null; wait: number | null };   // setTimeout / setInter
 
 ### 6.7 换层、换运行、换文档
 - 换层（`W.06` §6.4 第 2 步后由 `W.06.01` 调 `resync`）：新一层的节点元素可能来自 DOM 池缓存（`W.06.06`），里面是旧的状态，`resync` 全部按投影重写（值没变的不写 DOM）。
+- 回放页拖动时间轴后，run store 的 `reset` 同样触发 `resync()`，按新的回放投影全量重写，不沿用跳转前的 flow/wait 状态。
 - 监控页点开别的运行（`currentId` 变化）、`reset`：`resync`。当前运行属于另一张图时，投影里没有本图节点的执行，节点全部回到 `null`（`W.03.04` §6.1 第 3 行）。
-- 回放页（`kind: 'replay'`、run store 为快照模式）同样工作：快照装好后 `reset` → `resync`。
+- `bind(null)`、替换为其他文档或销毁时：解除全部旧订阅与定时器；对本模块记录曾经写过运行状态的旧文档节点调用 `nodes.setRun(id, null)`，对旧文档记录过的连线调用 `edges.setFlow(id, false)`、`edges.setRun(id, 'idle')`；清空所有脏/延后/等待/容器/运行态追踪集合。旧订阅即使在解除前已排队，帧回调也必须检查 binding generation 后丢弃，不能写入新文档。绑定到带 run store 的 ready 文档后，引擎先全量同步节点和连线，再调用 `resync()`；调用次序不得让运行态写到尚未创建或仍属旧图的 DOM。
 
 ## 7. 不变量
-- 运行期间本模块不调用任何 React `setState`、不写任何 store；DOM 写入只在 `run` 阶段，每帧最多一次（`W.06-R3`、`U.17-R10`）。
+- 运行期间本模块不调用任何 React `setState`、不写任何 store；正常投影 DOM 写入只在 `run` 阶段，每帧最多一次（`W.06-R3`、`U.17-R10`）。唯一例外是 bind(null)/换文档/dispose 的同步清态：必须在引擎更换旧 doc/DOM 池前清除旧状态，不能延后到新绑定的 run 帧。`resync` 等其余入口只标脏/申请 run 帧。
 - 同时有流动层的连线 ≤ 30 条；LOD 第 3 级时为 0。
 - 节点状态只改类、文字和 `scaleX`（经 `W.06.03`，`U.17-R5`）；本模块不建、不删元素。
 - 没有运行事件、没有流动、没有等待节点时：没有定时器、不申请 `rAF`。
@@ -136,7 +141,7 @@ timers: { flow: number | null; wait: number | null };   // setTimeout / setInter
 | `flow` 增量的连线不在当前层 | 忽略 |
 | `ExecState` 缺 `startedAt`（快照里没有） | 不显示计时和耗时 |
 | `flush` 抛错 | `W.06-R9`：下一帧对当前层做一次 `resync` |
-| run store 为 null | 不订阅、不工作 |
+| run store 为 null | 不订阅、不工作；稍后ready文档带有run store时重新bind并在struct同步后resync |
 
 ## 9. 性能与资源
 - 30 个节点同时运行、每秒数百条事件：`flush` 每帧 ≤ 1.5ms（`W.06.03` §9 的 `setRun` 合计）+ 连线 ≤ 0.5ms；60fps（`U.17` §1、`W.06` §9）。
@@ -154,9 +159,9 @@ timers: { flow: number | null; wait: number | null };   // setTimeout / setInter
 7. 运行结束后刷新页面：节点显示上次的终态，降低饱和度并带"上次"（`U.10.02-R2`）；看着运行结束时不变灰。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/core/runBridge.ts`、`runBridge.test.ts`；`web/tests/bench/canvas-run.bench.ts`（30 节点并发，`W.11`）；`web/tests/e2e/canvas-run.spec.ts`。
-- 不许碰的文件：`web/src/state/runStore.ts`、`runLive.ts`（只读接口；`ExecState.activeOuts` 由 `W.03.04` 的实施任务加）、`render/`（只调用 `setRun`、`setFlow`、`repaintThumb`）、`minimap/`、`nest/`、`web/src/lib/protocol/`。
-- 函数签名：见 §4。
+- 要建 / 要改的文件：`web/src/canvas/core/runBridge.ts`、`web/src/canvas/core/runBridge.test.ts`。
+- 不许碰的文件：`web/src/state/runStore.ts`、`web/src/state/runLive.ts`、`web/src/canvas/core/render/`、`web/src/canvas/core/minimap/`、`web/src/canvas/core/nest/`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/engine.ts`、`web/src/canvas/Canvas.tsx`、`web/src/lib/i18n/zh.ts`、`web/src/lib/protocol/`。
+- 函数签名：见 §4；W.06.07 实现 W.06 §6.4 的引擎 bind/life 接线，W.06.17 仅在生产 Canvas 注入 createRunBridge；本叶只维护 RunBridge 内部生命周期。
 - 测试用例（假 `LiveRun` 可手动推增量；假 `raf`、假时钟）：
   - `W0615-T1 按帧合并`：同一帧推 50 个 `node` 增量（同一节点 10 次）→ `flush` 1 次，该节点 `setRun` 1 次
   - `W0615-T2 lookOf`：`queued` + `pool.waiting=3` → "排队中 · 前面 3 个"；`running` + `pct=0.62` → `pct 0.62`；`done` 用时 12.34s → `meta "12.3s"`；`cached` → "缓存"；`failed` → 错误第一行、`retry` 按 `retryable`
@@ -171,12 +176,16 @@ timers: { flow: number | null; wait: number | null };   // setTimeout / setInter
   - `W0615-T11 缩略图节奏`：`tick` 3 次（400ms 间隔），容器状态 `running` → `repaintThumb` 3 次；终态后再 1 次，之后 0 次
   - `W0615-T12 换层 resync`：`resync()` → 新层每个节点 `setRun` 1 次，上一层的流动全部关掉
   - `W0615-T13 空闲`：没有事件 5 秒 → `raf` 0 次、定时器 0 个
-  - `W0615-T14 基准`：§10 验收 1（`W.11` 基准脚本）
-- 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`、`@playwright/test`。
+  - `W0615-T15 bind 生命周期`：A写入节点/连线运行态并启动flow/wait定时器后 `bind(null)` → 全部旧订阅/定时器解除、旧状态清理、已排队帧失效；bind复用相同ULID的B → 不丢弃B更新、不接受A迟到回调、不叠加订阅；bind到run store为null的B仍清理A，之后ready文档绑定再订阅
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `W0615-T14 基准`：由 W.11 同时持有 `web/tests/bench/canvas-run.bench.ts`（30节点 flush 纯计算/调用合并 ≤1.5ms，替身不证明绘制）与 `web/tests/bench/scenarios/s05-run.spec.ts`（生产性能构建、bench-200/run-30、真实浏览器的§10验收1：60fps/掉帧、Profiler提交和每帧一次run）。两部分分别报告，全部满足才通过T14；微基准不能替代S5。
+  - `W0615-T16 端到端`：§10验收2–7由W.12第⑫片在生产Canvas和真实浏览器中执行，spec`web/tests/e2e/canvas-run.spec.ts`；W.06.15只提供RunBridge，不拥有或执行该spec。
+- 允许使用的依赖：无运行时依赖；本叶单元测试用 `vitest`、`jsdom`。W.11管理基准脚本，W.12在第⑫片实现浏览器测试基础设施。
 - 禁止事项：`G.02.05` 全部（特别是 R25）；另：不在 `live.subscribe` 回调里写 DOM；不为每个事件申请一次 `rAF`（用帧调度器合并）；运行状态不进任何 React 状态；不按运行状态改连线颜色；不自己解析运行事件（只读投影）。
-- 完成标志：`G.14` 全部条件；§10 七条验收通过。
+- 完成标志：`G.14` 全部条件；本叶 `W0615-T1`–`T13`、`T15` 通过；`W0615-T14` 由 W.11、`W0615-T16` 由第⑫片 W.12 接收并执行，不能用单元通过替代性能或浏览器验收。
 
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-09 | K466：共享接口/life/文案由.07提供，精确白名单、单元与跨叶编号收口；生产组合由.17，浏览器归W.12第⑫片、性能归W.11 | ⑪c开工复查；不以单元通过代替浏览器或性能验收 |
 | 2026-11-23 | §10 验收 1 的测量环境改为 `W.11` 基准台的 `run-30` 事件脚本 | 第 10 棒写 `W.11`；`P.09` K166 |

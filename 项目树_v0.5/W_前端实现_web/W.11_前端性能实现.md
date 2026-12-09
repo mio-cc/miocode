@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 草稿 |
 | 素材 | 设17（只作参考）；`U.17`；demo v0.5.11 `26_keys.js`（"调试 › 压力测试：200 节点 · 300 连线"与 FPS 浮层）、设计规范 v0.3 `30_embed.js`（压力测试实现）；`P.09` K166–K171 |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 证明前端达到 `U.17` 和各 W 叶子写下的性能预算，并在退步时让门禁失败。具体是：`web/src/lib/perf/`（性能构建里的 React 提交计数、帧阶段标记的读取、开发用性能浮层）；性能构建；基准台（不依赖真实后端和模型、结果可重复的测量环境）与基准夹具；端到端基准场景 S1–S11；各叶子 `*.bench.ts` 微基准的汇总；包体积检查；绝对预算、性能基线和参考机测量。
@@ -78,7 +78,7 @@ web/tests/bench/
 ├─ baseline.json        性能基线（§6.6）
 ├─ size.ts              包体积检查（§6.7）
 ├─ report.ts            汇总、比较、输出 web/.perf/report.json 与 report.md
-└─ *.bench.ts           各叶子的微基准（文件归各叶子，本节点只汇总）
+└─ *.bench.ts           已登记微基准；canvas-run.bench.ts 归本叶，其余文件归对应叶子
 ```
 命令（写进 `web/package.json` 的 `scripts`）：
 | 命令 | 做什么 |
@@ -207,9 +207,11 @@ export type PerfReport = {
 | `W0304-T14` | 10 万条事件 `ingest` | ≤ 2 秒 | `W.03.04` |
 | `W0403-T10` | 500 节点 `fromWire` | ≤ 5ms | `W.04.03` |
 | `W0606-T10` | 200 节点 300 连线的层"摘下 + 挂回" | ≤ 10ms | `W.06.06` |
-| `W0615-T14` | `canvas-run.bench.ts`：30 节点并发的 `flush` | ≤ 1.5ms / 帧 | `W.06.15` |
+| `W0615-T14`（微基准部分） | W.11持有 `web/tests/bench/canvas-run.bench.ts`：30节点并发 flush 的纯计算/调用合并，节点/边渲染用替身 | ≤ 1.5ms / 帧；不证明真实绘制/帧率 | `W.06.15` §9、K466 |
 | `W10-T16` 附 | 1 万次 `fmtRelTime` | ≤ 20ms | `W.10` §9 |
 以后任何叶子新加 `*.bench.ts`，在 `budgets.ts` 里加一行（`id = 'bench.<测试编号>'`、`ref` 写出处），不登记的微基准只报告不判定。微基准在 jsdom 里跑，只测纯计算；涉及布局、绘制的预算一律放在 §6.4 的真实浏览器场景里。
+
+K466 接收：`W0615-T14` 还必须执行本叶持有的 `web/tests/bench/scenarios/s05-run.spec.ts`：真实生产性能构建、bench-200/run-30，按 S5 逐项验证60fps/掉帧、每帧一次run、flush/连线耗时与Profiler提交预算，覆盖 W.06.15 §10验收1。报告分别列 `bench.W0615-T14` 和 `s05.W0615-T14`；两者都通过才能记T14通过。W.06 §10验收2/W.06.07 §10验收6的交互性能由本叶 `web/tests/bench/scenarios/s04-canvas.spec.ts` 的S4接收。微基准与S4/S5均未实施，不能用⑪c组合单测替代。
 
 ### 6.9 开发用性能浮层（K170）
 - demo 的"调试 › 压力测试"与 FPS 浮层不进产品：命令面板没有"调试"组（`W.07.11`），生产构建不含浮层代码（§6.7）。
@@ -248,7 +250,7 @@ export type PerfReport = {
 7. 参考机测量的报告包含机器信息和 S1 的判定结果。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/lib/perf/index.ts`、`PerfRegion.tsx`、`recorder.ts`、`hud.tsx`、`hud.css`，及 `recorder.test.ts`、`PerfRegion.test.tsx`；`web/src/env.d.ts`（声明 `__HX_PERF__`）；`web/vite.config.ts`（只加 §4.2 的 `perf` 分支和 `build.manifest`）；`web/package.json`（只加 §4.3 的 `scripts`）；`web/tests/bench/` 下 §4.3 列出的全部文件（叶子自己的 `*.bench.ts` 除外）；`.gitignore` 加 `web/dist-perf/`、`web/.perf/`；`docs/perf/README.md`（参考机测量的做法）。
+- 要建 / 要改的文件：`web/src/lib/perf/index.ts`、`PerfRegion.tsx`、`recorder.ts`、`hud.tsx`、`hud.css`，及 `recorder.test.ts`、`PerfRegion.test.tsx`；`web/src/env.d.ts`（声明 `__HX_PERF__`）；`web/vite.config.ts`（只加 §4.2 的 `perf` 分支和 `build.manifest`）；`web/package.json`（只加 §4.3 的 `scripts`）；`web/tests/bench/` 下 §4.3 列出的全部文件（其他叶子自己的 `*.bench.ts` 除外；本叶明确拥有 `web/tests/bench/canvas-run.bench.ts`、`web/tests/bench/scenarios/s04-canvas.spec.ts`、`web/tests/bench/scenarios/s05-run.spec.ts`）；`.gitignore` 加 `web/dist-perf/`、`web/.perf/`；`docs/perf/README.md`（参考机测量的做法）。
 - 不许碰的文件：`web/src/` 下除 `lib/perf/`、`env.d.ts` 以外的全部（`AppShell`、`CanvasArea` 包 `PerfRegion` 由 `W.02.02` 的实施任务做，`frame.ts` 的帧标记由 `W.06.01` 的实施任务做，`App.tsx` 挂 `PerfHud` 由 `W.02` 的实施任务做）；各叶子的 `*.bench.ts`；`schema/`（只读）；`cmd/`、`engine/`、`internal/`。
 - 函数签名：见 §4、§5。
 - 测试用例：
@@ -266,6 +268,7 @@ export type PerfReport = {
   - `W11-T12 退步能被发现`：§10 验收 2（`web/tests/bench/regressions/` 下每种退步一个补丁，在临时分支上应用后跑对应场景，期望失败）
   - `W11-T13 可重复`：§10 验收 4
   - `W11-T14 浮层`：§10 验收 6
+  - `W0615-T14 运行性能接收`：本叶拥有并运行canvas-run.bench.ts与s05-run.spec.ts；分别输出纯计算flush≤1.5ms和真实S5的帧/阶段/Profiler指标，两部分都满足才通过，不能以替身调用耗时证明真实绘制。
 - 允许使用的依赖：运行时 `react`（含 `react-dom/profiling` 入口）；工具与测试 `@playwright/test`、`vitest`、`jsdom`、`ajv` 与 Node 标准库（`G.10` §3.4）。
 - 禁止事项：`G.02.05` 全部（特别是 R25、R28、R30、R34）；另：不在产品界面加性能显示；不把性能构建产物嵌入 `anydoor`；`lib/perf` 不发网络请求；`canvas/core` 不 import `lib/perf`；不手写或修改录制的响应；不为了通过门禁放宽 `budgets.ts`（改预算先改出处文档，`G.02.03`）或更新基线。
 - 完成标志：`G.14` 全部条件；§10 七条验收通过；第一份参考机报告已提交。
@@ -273,5 +276,6 @@ export type PerfReport = {
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-09 | K466：W0615-T14拆微基准与真实S5，明确canvas-run.bench.ts和S4/S5场景所有权；不以微基准替代60fps/Profiler验收 | ⑪c性能递延双向接收；W.11仍草稿，完整性能卡复查前不领取 |
 | 2026-11-23 | 首版 | 第 10 棒；`P.09` K166–K171 |
 | 2026-11-23 | 事件脚本里的事件名改为 `node.state`（原写 `node.completed`，事件目录里没有） | W 全枝复查；`P.09` K185 |

@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 草稿 |
+| 状态 | 已审 |
 | 素材 | 设07（小地图、缩略图）；demo `设计规范_v0.3/src/24_render.js`（`drawGraph` 的 `thumb` / `mini` 两种模式）；demo v0.5 `29_nest.js`（`drawParent`：父图位置卡里描出当前容器节点）；`P.09` K98、K107 |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 两件事：① `minimap/paint.ts`：所有简化图的绘制器 `ThumbPainter`——节点上的子图缩略图、小地图、父图位置卡、预览浮层都用它在 `<canvas>` 上画"方块 + 线"（`U.10.06-R4`、`U.17-R11`）；② `minimap/minimap.ts`：小地图的内容——当前层的简化图、视口框、点击和拖动小地图移动主画布。
@@ -85,6 +85,7 @@ export const MINI_REDRAW_MS = 400;                       // 运行中、拖动�
 - 主题变化（`deps.theme.subscribe` 报告 `palette` 或 `theme`）：`refreshPalette()`，然后通知上面每一种都全部重画（`W.02.03` §6.2 第 5 步、`U.03.04-R6`）；`motion` 变化与本文无关。
 
 ### 6.3 小地图挂载（`mountSlot('minimap', host)`，`P.09` K98）
+模块构造时 `ctx.doc()` 可以为空。经 `life.onBind(doc)` 为当前文档建立 graph/view/run 订阅；`onBind(null)` 先退订旧文档、停止旧指针捕获/帧任务、清空两层 canvas，保留挂载 host 等待下一次 ready 绑定。`life.onScope` 取消旧导航拖动并标记新层；`onFull` 丢弃旧 map 并标脏。回调按绑定/挂载代次失效，A→B→A 和解除后再挂载都不得写回旧 canvas。`dispose` 同时退订 life/theme/store 并解除挂载。
 1. `host` 是 `W.07.06` 交给引擎的空容器；本文在里面建两个 `<canvas class="hx-mini__cv">`（内容层、视口框层，绝对定位叠放），`ResizeObserver` 观察 `host`（回调不在帧任务里）。返回的函数：断开观察、移除两个 canvas 和本文在它们上面加的监听。同一时刻最多挂载一个小地图，再次挂载先解除旧的。
 2. 尺寸为 0（被 `W.07.06` 隐藏、窄画布）→ 不画，`dirty=true`，恢复尺寸后立即画一次。
 3. `host` 以外的元素一律不碰（`W.01-R10`）。
@@ -138,8 +139,8 @@ export const MINI_REDRAW_MS = 400;                       // 运行中、拖动�
 5. 平移 1 秒：小地图内容层重画 0 次，React 提交 0 次。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/core/minimap/paint.ts`、`minimap.ts`、`minimap.css`（两层 canvas 的叠放；尺寸跟随挂载点），以及 `paint.test.ts`、`minimap.test.ts`；`web/tests/visual/canvas-minimap.spec.ts`。
-- 不许碰的文件：`web/src/panels/dock/`（小地图外框在 `W.07.06`）、`render/`、`nest/`、`runBridge.ts`、`geom/`、`web/src/state/`、`design/tokens.css`。
+- 要建 / 要改的文件：`web/src/canvas/core/minimap/paint.ts`、`web/src/canvas/core/minimap/minimap.ts`、`web/src/canvas/core/minimap/minimap.css`、`web/src/canvas/core/minimap/paint.test.ts`、`web/src/canvas/core/minimap/minimap.test.ts`。
+- 不许碰的文件：`web/src/panels/dock/`、`web/src/canvas/core/render/`、`web/src/canvas/core/nest/`、`web/src/canvas/core/runBridge.ts`、`web/src/canvas/core/geom/`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/engine.ts`、`web/src/lib/i18n/zh.ts`、`web/src/state/`、`design/tokens.css`。
 - 函数签名：见 §4。
 - 测试用例（jsdom + 假 `CanvasRenderingContext2D` 记录调用；假时钟）：
   - `W0612-T1 fitInto`：包围盒 1000×500 放进 196×120（留白 6）→ `s = 0.184`，居中
@@ -147,14 +148,20 @@ export const MINI_REDRAW_MS = 400;                       // 运行中、拖动�
   - `W0612-T3 运行着色`：`live.stateOf(a).state='running'` → a 用 `palette.running` 填充；没有 `live` → 全部 `palette.node`
   - `W0612-T4 mark 描边`：`o.mark=x` → 在 x 外描一个矩形
   - `W0612-T5 view`：给 `o.view={x:10,y:20,k:0.5}` → 返回的 `s`、`ox`、`oy` 按它计算，不自动适应
-  - `W0612-T6 挂载与解除`：`mount(host)` 后 `host` 下 2 个 canvas；解除后 0 个、`ResizeObserver` 已断开；再次挂载先解除旧的
+  - `W0612-T6 挂载与生命周期`：`mount(host)` 后2个canvas，解除后0个且ResizeObserver断开；再次挂载先解除旧的；构造doc为空不订阅，ready bind后建立graph/view/run订阅，null清画面并退订，scope/full标脏，A→B→A旧回调与旧挂载帧无效，dispose后life/theme/store均退订。
   - `W0612-T7 节流`：运行中 `tick` 每 100ms 变一次 → 1 秒内内容层重画 ≤ 3 次；加一个节点 → 下一帧立即重画
   - `W0612-T8 拖动不画`：`drag.activeGroup()` 非空期间 `change` 到达 → 不画；拖动结束后画 1 次
   - `W0612-T9 平移只画框`：连续 60 次 `setView` → 内容层 0 次、框层 ≤ 60 次
   - `W0612-T10 点击导航`：点小地图 (98, 60) → `vp.apply` 收到的视图使该点对应的世界坐标位于可见区域中心
   - `W0612-T11 尺寸为 0`：挂载点 0×0 → 不调用绘制；恢复尺寸后画 1 次
   - `W0612-T12 主题`：`theme` 报告 `palette` 变化 → `readPalette` 调用 1 次，小地图重画 1 次，并通知节点缩略图重画
-  - `W0612-T13 视觉`：§10 验收 1、3（Playwright 截图，4 套配色 × 浅 / 深）
-- 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`、`@playwright/test`。
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `W0612-T13 视觉`：第⑫片 W.12 在生产应用、视觉基础设施就绪后执行§10验收1、3（4套配色×浅/深）；spec `web/tests/visual/canvas-minimap.spec.ts`，由 W.12 持有并执行。
+- 允许使用的依赖：无运行时依赖；本叶单元测试用 `vitest`、`jsdom`。视觉验收由第⑫片 W.12 接收。
 - 禁止事项：`G.02.05` 全部（特别是 R23、R25）；另：不写死颜色；不在平移缩放时重画内容层；不碰挂载点以外的 React 元素；不在帧任务里读布局。
-- 完成标志：`G.14` 全部条件；§10 五条验收通过。
+- 完成标志：`G.14` 全部条件；本叶单元测试 `W0612-T1`–`T12` 全部通过。视觉验收由第⑫片 W.12 执行 `W0612-T13`。
+
+## 变更记录
+| 日期 | 变更 | 原因 |
+|---|---|---|
+| 2026-12-09 | K466：共享接口/life/文案由.07提供，精确白名单、单元与跨叶编号收口；生产组合由.17，浏览器归W.12第⑫片、性能归W.11 | ⑪c开工复查；不以单元通过代替浏览器或性能验收 |

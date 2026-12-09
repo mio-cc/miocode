@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 草稿 |
+| 状态 | 已审 |
 | 素材 | demo `设计规范_v0.3/src/23_geom.js`（`topoLevels`、`layout`）；demo v0.5 `26_keys.js`（`autoLayout`：位移动画后记为一条 move op，超过 12 个节点每行 6 层）；`P.09` K102、K106 |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 "整理布局"（`L`、停靠栏按钮、右键菜单、对话框 `/整理布局`）：把当前层的节点（或选中的节点）按数据流方向分层排好，播放一段位移动画，然后用一次 `move_nodes` 提交（`cmd.tidy`）。
@@ -51,7 +51,7 @@ export function createTidy(ctx: EngineCtx): { tidy: EngineCommands['tidy']; busy
 ## 6. 行为
 
 ### 6.1 `tidy(ids?)`
-1. 只读（`W.06` §6.6）→ 返回 `{status:'blocked', reason:'readonly'}`。正在拖动、框选、拖线（`pointer.mode() ≠ 'idle'`）→ 不处理，返回 `blocked`。上一次整理的动画还在播 → 先 `finish()`。
+1. 只读（`W.06` §6.6）→ 返回 `{status:'blocked', reason:'readonly'}`。正在拖动、框选、拖线（`pointer.mode() ≠ 'idle'`）→ 不处理、不提交，返回当前 `{status:'applied', version: graph.serverVersion}`；现有 PrecheckReason 无 busy，不新增结果种类或伪造 reason。上一次整理的动画还在播 → 先 `finish()`。
 2. 集合：`ids` 里属于当前层的节点（≥ 2 个），否则当前层全部节点；去掉 `frozen` 的（`U.10.02` §1）。剩下 < `TIDY_MIN` → 不提交，提示"没有可以整理的节点"，返回 `{status:'applied', version: graph.serverVersion}`（什么都没改）。
 3. 输入：每个节点 `geom.box(id)`（宽高含状态脚）；连线只取两端都在集合里的。
 4. `pos = layered(...)`；整体平移到原集合包围盒的左上角，再 `geom.snap(…, true)`（结果是 20 的倍数，`U.05-R4`）。
@@ -70,7 +70,7 @@ export function createTidy(ctx: EngineCtx): { tidy: EngineCommands['tidy']; busy
 ### 6.3 动画
 - 时长 `--hx-t-4`、曲线 `--hx-ease-out`（与 `W.06.02` 一样在构造和 `motion` 变化时读一次）。每帧（`input` 阶段）按进度插值写 `ctx.live`，调 `nodes.moveEl`、`edges.updateFor`；`W.06-R3`：动画期间不写 store、没有 React 提交。
 - 减少动效（`deps.theme.reducedMotion()` 或时长为 0）：直接跳到终点（`U.07.04` §2）。
-- 动画中有 `pointerdown`、滚轮、按键：`finish()` 立即跳到终点并提交（`U.07.01-R4`：动画不阻塞操作）。
+- 动画中由 W.06.07 的根指针/滚轮接缝、W.06.09 的有效快捷键发出 `ctx.life.interrupt()`；本模块订阅 `life.onInterrupt` 调 `finish()`，立即跳到终点并提交（`U.07.01-R4`：动画不阻塞操作）。不另挂 pointer/wheel/keydown 监听。订阅 `life.onBind(null)`、`life.onScope`、`life.onFull` 时只取消动画、清空本次 `live`、使旧帧失效、不提交；待决 tidy Promise 以开始前保存的 serverVersion 回 `{status:'applied', version}`（无提交），不得悬挂；life订阅保留到dispose统一解除。
 - 提交后 `ctx.live` 的清空按 `W.06.07` §6.3 第 7 步：graph store 到达最终位置或 `dispatch` 完成后清空；结果为 `rejected` / `dropped` / `blocked` → 立即清空，节点回到 store 的位置，提示由 `W.05` 负责。
 
 ### 6.4 与其他功能的关系
@@ -87,7 +87,7 @@ export function createTidy(ctx: EngineCtx): { tidy: EngineCommands['tidy']; busy
 ## 8. 错误处理
 | 情况 | 处理 |
 |---|---|
-| 只读、指针操作进行中 | 返回 `blocked`，不提示（停靠栏按钮本来就置灰） |
+| 只读、指针操作进行中 | 只读返回blocked/readonly；指针busy返回当前version的无提交applied，均不提示 |
 | 可整理的节点 < 2 | 提示"没有可以整理的节点"，不提交 |
 | 当前层有环（无效图） | 按 §6.2 第 1 步处理，照常整理 |
 | `dispatch` 结果为 `rejected` / `dropped` | 节点回到 store 的位置；提示由 `W.05` 负责 |
@@ -106,8 +106,8 @@ export function createTidy(ctx: EngineCtx): { tidy: EngineCommands['tidy']; busy
 6. 整理动画中点击画布：立即到终点并提交，之后的点击照常生效。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/core/layout/layered.ts`、`tidy.ts`，以及 `layered.test.ts`、`tidy.test.ts`；`web/tests/e2e/canvas-tidy.spec.ts`。
-- 不许碰的文件：`web/src/canvas/core/geom/`（只调用）、`render/`、`interact/`、`schema/`（`layout.yaml` 由 `W.06.10` 建）、`web/src/state/`、`web/src/ops/`。
+- 要建 / 要改的文件：`web/src/canvas/core/layout/layered.ts`、`web/src/canvas/core/layout/tidy.ts`、`web/src/canvas/core/layout/layered.test.ts`、`web/src/canvas/core/layout/tidy.test.ts`。
+- 不许碰的文件：`web/src/canvas/core/geom/`（只调用）、`web/src/canvas/core/render/`、`web/src/canvas/core/interact/`、`schema/`（layout.yaml 已由 C.14 的 m1-layout-contract 冻结交付，W.06.10 只消费）、`web/src/state/`、`web/src/ops/`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/engine.ts`、`web/src/lib/i18n/zh.ts`。
 - 函数签名：见 §4。
 - 测试用例：
   - `W0611-T1 分层`：A→B→C、A→C → 层号 0、1、2；资源节点只连到第 2 层 → 被拉到第 1 层
@@ -122,7 +122,14 @@ export function createTidy(ctx: EngineCtx): { tidy: EngineCommands['tidy']; busy
   - `W0611-T10 打断`：动画进行到一半调 `finish()` → 立即 `dispatch`，`ctx.live` 中的坐标是终点
   - `W0611-T11 减少动效`：`reducedMotion()=true` → 不申请动画帧，直接 `dispatch`
   - `W0611-T12 只读`：`readonly()=true` → `blocked`，不 `dispatch`
-  - `W0611-T13 端到端`：§10 验收 1、2、6（Playwright，`anydoor --fake-llm`）
-- 允许使用的依赖：无运行时依赖；测试用 `vitest`、`jsdom`、`@playwright/test`。
+  - `W0611-T14 生命周期取消`：`life.onScope`、`onFull`、`onBind(null)` 各在动画中发生时都立即恢复视觉坐标、清空本次 `ctx.live`、使旧帧失效且不 dispatch；本次 tidy Promise 以取消前保存的 serverVersion 回 `{status:'applied', version}`（仅表示无提交，不写旧/新 store），不得悬挂。life订阅保留供下次动画，dispose时退订；`life.onInterrupt` 则走 T10 的 finish 并只提交一次。
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `W0611-T13 端到端`：第⑫片 W.12 在生产应用与 Playwright 基础设施就绪后执行§10验收1、2、6；spec `web/tests/e2e/canvas-tidy.spec.ts`，由 W.12 持有并执行。
+- 允许使用的依赖：无运行时依赖；本叶单元测试用 `vitest`、`jsdom`。Playwright 场景由第⑫片 W.12 接收。
 - 禁止事项：`G.02.05` 全部（特别是 R6、R9、R25）；另：不移动便签；不在动画中 `dispatch` 或建手势；不按节点类型名决定位置；不在整理后自动改视图。
-- 完成标志：`G.14` 全部条件；§10 六条验收通过。
+- 完成标志：`G.14` 全部条件；本叶单元测试 `W0611-T1`–`T12`、`T14` 通过。生产浏览器验收由第⑫片 W.12 执行 `W0611-T13`。
+
+## 变更记录
+| 日期 | 变更 | 原因 |
+|---|---|---|
+| 2026-12-09 | K466：共享接口/life/文案由.07提供，精确白名单、单元与跨叶编号收口；生产组合由.17，浏览器归W.12第⑫片、性能归W.11 | ⑪c开工复查；不以单元通过代替浏览器或性能验收 |

@@ -5,15 +5,15 @@
 | 编号 | W.06 |
 | 类型 | 实施 |
 | 上级 | W 前端实现 web/ |
-| 下级 | W.06.01 引擎生命周期、W.06.02 视图变换、W.06.03 节点渲染、W.06.04 连线渲染、W.06.05 LOD 与视口裁剪、W.06.06 DOM 池、W.06.07 选择与拖动、W.06.08 连线交互、W.06.09 键盘交互、W.06.10 几何计算、W.06.11 自动布局、W.06.12 小地图、W.06.13 嵌套子图、W.06.14 幽灵节点与提议渲染、W.06.15 运行状态渲染、W.06.16 画布生产装配 |
-| 状态 | 草稿 |
+| 下级 | W.06.01 引擎生命周期、W.06.02 视图变换、W.06.03 节点渲染、W.06.04 连线渲染、W.06.05 LOD 与视口裁剪、W.06.06 DOM 池、W.06.07 选择与拖动、W.06.08 连线交互、W.06.09 键盘交互、W.06.10 几何计算、W.06.11 自动布局、W.06.12 小地图、W.06.13 嵌套子图、W.06.14 幽灵节点与提议渲染、W.06.15 运行状态渲染、W.06.16 画布生产装配、W.06.17 生产交互装配 |
+| 状态 | 已审 |
 | 素材 | 设07、设08、设09、设17（§1–§6、§9）；demo `设计规范_v0.3/src/23_geom.js`、`24_render.js`；demo v0.5（v0.5.11）`25_pointer.js`、`29_nest.js`、`37_nodes.js`、`40_tidy.js`、`14_nodes.css`、`15_art.css`；`P.09` K94–K101、K102–K110 |
 | 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 `web/src/canvas/`：显示和编辑图的命令式引擎 `CanvasEngine`。它把 graph / view / run / model store 的内容画成 DOM（世界容器、节点、便签、连线、叠加层），处理画布上的指针、滚轮、键盘和拖放，把用户的修改交给 `OpsApi`（`W.05`），把需要 React 处理的请求（菜单、快速添加、属性页、进入子图的路由）发到引擎事件上。平移、缩放、拖动、运行状态更新期间 React 提交为 0（`U.17-R10`）。
 
-本文把 16 个叶子的分工、目录、共用类型、模块之间的接口、每帧的处理顺序一次定下来；叶子只细化本文，不另起接口。W.06.16 单独负责生产入口对已实现模块的装配修复。
+本文把 17 个叶子的分工、目录、共用类型、模块之间的接口、帧阶段、绑定/换层/整图替换和销毁接缝一次定下来；叶子只细化本文，不另起接口。W.06.16 单独负责基础渲染模块装配；W.06.07 先交付交互共用类型、命令转发与生命周期接缝；W.06.17 最后负责交互工厂的生产注入与真实组合回归。
 
 ## 2. 不做什么
 | 不做 | 归谁 |
@@ -40,27 +40,30 @@
 ### 4.1 目录与分工
 ```
 web/src/canvas/
-├─ Canvas.tsx            W.06.01  React 外壳：一个空根元素；构造、绑定、销毁引擎；把引擎事件转给路由和面板
-├─ CanvasOverlays.tsx    W.06.01  React：节点内联下拉、AI 角标卡片两种浮层（用 W.08.04 的 Popover）
-├─ adapters.ts           W.06.01  keys / theme / i18n 适配成 CanvasKeys、ThemeHooks、t
+├─ Canvas.tsx            W.06.16 基础生产装配；W.06.17 交互生产装配（追加注入）
+├─ CanvasOverlays.tsx    W.06.01 React 浮层
+├─ adapters.ts           W.06.01 keys / theme / i18n 适配
+├─ Canvas.assembly.test.tsx   W.06.16 基础组合回归
+├─ Canvas.interact.assembly.test.tsx   W.06.17 完整交互组合回归
 └─ core/                 不 import React（W-R1）
-   ├─ engine.ts  types.ts  frame.ts  emitter.ts  scene.ts     W.06.01
+   ├─ engine.ts  types.ts  frame.ts  emitter.ts  scene.ts     W.06.01；W.06.07仅扩充共享接口/路由接缝
    ├─ view/      viewport.ts wheel.ts fit.ts animate.ts background.ts resize.ts   W.06.02
    ├─ render/    node.ts widgets.ts note.ts                  W.06.03
    │             edge.ts                                     W.06.04
    │             lod.ts cull.ts                              W.06.05
    │             pool.ts                                     W.06.06
-   ├─ interact/  pointer.ts select.ts drag.ts drop.ts        W.06.07
-   │             link.ts edgeTools.ts                        W.06.08
-   │             keyboard.ts focus.ts clipboard.ts           W.06.09
+   ├─ interact/  pointer.ts select.ts drag.ts drop.ts interact.css   W.06.07
+   │             link.ts edgeTools.ts link.css                W.06.08
+   │             keyboard.ts focus.ts clipboard.ts keyboard.css W.06.09
    ├─ geom/      const.ts shape.ts ports.ts bezier.ts hit.ts index.ts   W.06.10
    ├─ layout/                                                W.06.11
-   ├─ minimap/   paint.ts minimap.ts                         W.06.12（paint.ts 是所有简化图的绘制器）
-   ├─ nest/                                                  W.06.13
+   ├─ minimap/   paint.ts minimap.ts minimap.css             W.06.12（paint.ts 是所有简化图的绘制器）
+   ├─ nest/      index.ts peek.ts transition.ts locate.ts card.ts nest.css W.06.13
    ├─ ghost/                                                 W.06.14
    └─ runBridge.ts                                           W.06.15
 ```
-各叶子只建自己那一行的文件；跨叶子只用 §4.4 列出的接口。目录以 `W.01` §3.2 为准（本次细化已同步改 `W.01`，`P.09` K98）。
+各叶子只建自己实施卡授权的文件；跨叶只用 §4.4 的接口。W.06.07 在 W.06.16 之后先提供交互共用类型、引擎命令/生命周期接缝、便签层的兼容增量及 §4.5 文案；后序叶只实现自己的模块，不再改共用类型、引擎或文案表。W.06.17 最后向 Canvas.tsx 注入已交付工厂，扩充其现有节点/便签局部组合，并新增真实模块的 Vitest/jsdom 组合回归。Playwright 设施尚未实施：浏览器 spec、视觉基线和跨叶验收由第⑫片 W.12 持有并执行，性能验收由 W.11 接收；⑪c不提前创建这些文件，也不把组合单测记成浏览器或性能通过。
+
 
 ### 4.2 对外：给 `Canvas.tsx` 和面板
 ```ts
@@ -105,6 +108,13 @@ export type EngineDeps = {
   caf?: (h: number) => void;
 };
 export type BoundDoc = { stores: CanvasStores; ops: OpsApi | null };   // ops = opsFor(stores.graph)（W.05 §4.2）
+export type EngineLife = {
+  onBind(fn: (doc: BoundDoc | null) => void): () => void;
+  onScope(fn: (from: Scope, to: Scope) => void): () => void;
+  onFull(fn: () => void): () => void;
+  onInterrupt(fn: () => void): () => void;
+  interrupt(): void;
+};
 
 export type HitTarget =
   | { kind: 'canvas' } | { kind: 'node'; id: Ulid } | { kind: 'selection'; nodeIds: readonly Ulid[] }
@@ -149,10 +159,14 @@ export class CanvasEngine {
   readonly cmd: EngineCommands;
   bind(doc: BoundDoc | null): void;     // 切换会话、换图；null = 空白画布（U.14.02）
   dropDoc(graphId: Ulid): void;         // 工作区释放时丢掉这份文档的 DOM 缓存（W.03.05 onDispose）
+  boundDoc(): BoundDoc | null;         // 已有公共只读入口，CanvasOverlays 取 origin/history/ops（K434）
   destroy(): void;                      // 幂等
 }
 ```
 - `mountSlot` 是 `W.01-R10`"不互相持有 DOM 引用"的唯一例外：React 外框把一个空容器交给引擎，引擎在里面建、管、删自己的 `<canvas>`，返回的函数解除挂载；双方都不碰对方的其他元素（`P.09` K98）。
+- `cmd` 是 EngineCtx 上的延迟命令门面 `ctx.cmd()`，由 W.06.07 在 `engine.ts` 建立转发：`addNode/addNote→drop`、`tidy→layout`、`exec→keyboard`、`mountSlot→minimap/nest.mountCard`、`highlight→nest.highlight`。模块未注入时兼容现有行为：addNode/addNote/tidy仍拒绝 `canvas.unavailable/readonly`，exec=false，挂载返回空解除函数，void命令不动作，highlight回退到nodes.flash。
+- EngineLife 在 W.06.07 的引擎接线中提供 onBind/onScope/onFull/onInterrupt 订阅和 interrupt() 通知。bind 先通知旧文档解绑，再通知新 ready 文档绑定；未 ready 时RunBridge保持null。scope/full变更先取消手势或动画再同步；pointerdown、wheel 和有效画布快捷键发出 interrupt 供布局动画完成。监听返回取消函数，destroy 时先解绑文档，再逆序dispose并释放监听。K421 原组装和逆序销毁断言逐字保留。
+
 
 ### 4.3 内部：每个模块拿到的上下文
 ```ts
@@ -170,14 +184,19 @@ export type Scene = {                                       // W.06.01 建好的
 export type EngineCtx = {
   readonly deps: EngineDeps;  readonly scene: Scene;  readonly frame: Frame;
   readonly emit: <K extends keyof EngineEvents>(k: K, p: EngineEvents[K]) => void;
+  cmd(): EngineCommands; readonly life: EngineLife; // cmd getter 延迟读取；K421模块创建时也可安全调用
   doc(): BoundDoc | null;  model(): GraphModel | null;  scope(): Scope;
-  view(): View;  viewport(): { w: number; h: number };  toWorld(s: Pt): Pt;  toScreen(w: Pt): Pt;
-  readonly(): boolean;        // §6.6
-  live: Map<Ulid, Pt>;        // 拖动中节点的实时位置（W.06.07 写，geom.pos 先读它）
-  vp?: ViewportApi;  geom?: Geom;  pool?: Pool;  lod?: LodApi;  nodes?: NodeLayer;  edges?: EdgeLayer;
-  pointer?: PointerApi;  sel?: SelectionApi;  drag?: DragApi;  link?: LinkApi;  nest?: NestApi;  thumbs?: ThumbPainter;
+  view(): View;  viewport(): { w: number; h: number }; toWorld(s: Pt): Pt; toScreen(w: Pt): Pt;
+  readonly(): boolean;
+  live: Map<Ulid, Pt>;
+  // K421：未注入的模块为空，调用方先判空，按空操作处理
+  vp?: ViewportApi; geom?: Geom; pool?: Pool; lod?: LodApi; nodes?: NodeLayer; edges?: EdgeLayer;
+  pointer?: PointerApi; sel?: SelectionCtl; drag?: DragCtl; drop?: DropApi; link?: LinkCtl;
+  thumbs?: ThumbPainter; minimap?: MinimapApi; nest?: NestModuleApi; ghost?: GhostApi;
+  runBridge?: RunBridgeApi; layout?: LayoutApi; keyboard?: KeyboardApi;
 };
 ```
+
 
 ### 4.4 模块之间的接口（叶子必须按这个形状实现）
 ```ts
@@ -216,39 +235,184 @@ export type NodeMark = 'selected' | 'marquee' | 'dragging' | 'ghost' | 'ghost-re
 export type NodeLayer = { sync(c: SceneChange): void; moveEl(id: Ulid): void; setRun(id: Ulid, r: NodeRunLook | null): void;
   setMark(id: Ulid, m: NodeMark, on: boolean): void; flash(id: Ulid, kind: 'focus' | 'model', times?: 1 | 2): void;
   repaintThumb(id: Ulid): void; renderInto(el: HTMLDivElement, rec: NodeRec, o: { ghost: true }): void; el(id: Ulid): HTMLDivElement | undefined };
+// W.06.07 对既有 render/note.ts 的兼容增量：不新增工厂槽，W.06.17 局部组合到 nodes
+export type NoteLayer = {
+  sync(c: SceneChange): void;
+  moveEl(id: Ulid): void;
+  setMark(id: Ulid, mark: 'selected' | 'marquee' | 'dragging', on: boolean): void;
+  edit(id: Ulid): void;
+};
+// 生产 nodes 槽的 moveEl/setMark 对节点与便签按 model 表分发；其余 NodeLayer 方法仍仅针对节点。
 // W.06.04 render/edge.ts
 export type EdgeLayer = { sync(c: SceneChange): void; updateFor(nodeIds: Iterable<Ulid>): void; ofNode(id: Ulid): readonly Ulid[];
   paintSelection(ids: ReadonlySet<Ulid>): void; setHover(id: Ulid | null): void; setRun(id: Ulid, look: 'idle' | 'done' | 'inactive'): void;
   setFlow(id: Ulid, on: boolean): void; setMark(id: Ulid, m: 'ghost' | 'ghost-remove', on: boolean): void;
   preview(a: Pt | null, b?: Pt, look?: 'free' | 'snap' | 'bad', cat?: Category): void };
-// W.06.07 interact/pointer.ts、select.ts、drag.ts
+// W.06.07 interact/pointer.ts、select.ts、drag.ts：共享边缘自动平移，不新增工厂槽位
+export type AutoPanApi = {
+  start(onStep: (screen: Pt, dxScreen: number, dyScreen: number) => void): void;
+  track(screen: Pt | null): void;
+  stop(): void;
+};
 export type PointerMode = 'idle' | 'pan' | 'drag' | 'marquee' | 'link' | 'control';
-export type PointerApi = { mode(): PointerMode; cancel(): boolean; setTempPan(on: boolean): void; last(): Pt | null };   // last：指针在画布里的最新屏幕坐标，离开画布为 null（K104）   // cancel：Esc 取消进行中的拖动 / 框选 / 拖线，有进行中的返回 true
-export type SelectionApi = { current(): CanvasSelection; set(s: Omit<CanvasSelection, 'scope'>): void; has(kind: 'node' | 'edge' | 'note', id: Ulid): boolean };
-export type DragApi = { activeGroup(): Ulid | null; moveBy(ids: readonly Ulid[], dx: number, dy: number, o?: { groupId?: Ulid }): Promise<DispatchResult> };   // groupId：连续方向键共用一组（K104）
+export type PointerApi = {
+  mode(): PointerMode;
+  cancel(): boolean;
+  setTempPan(on: boolean): void;
+  last(): Pt | null;
+  autoPan: AutoPanApi;
+};
+export type SelectionApi = {
+  current(): CanvasSelection;
+  set(s: Omit<CanvasSelection, 'scope'>): void;
+  has(kind: 'node' | 'edge' | 'note', id: Ulid): boolean;
+};
+export type DragApi = {
+  activeGroup(): Ulid | null;
+  moveBy(ids: readonly Ulid[], dx: number, dy: number, o?: { groupId?: Ulid }): Promise<DispatchResult>;
+};
+export type SelectionCtl = SelectionApi & {
+  marquee: { start(screen: Pt, additive: boolean): void; move(screen: Pt): void; end(): void; cancel(): void };
+};
+export type DragCtl = DragApi & {
+  begin(ids: { nodes: readonly Ulid[]; notes: readonly Ulid[] }, screen: Pt): void;
+  move(screen: Pt, alt: boolean): void;
+  end(): Promise<void>;
+  cancel(): boolean;
+};
+export type DropApi = { addNode: EngineCommands['addNode']; addNote: EngineCommands['addNote'] };
 // W.06.08 interact/link.ts（W.06.09 键盘连线也用它）
-export type LinkApi = { targets(from: PortRef): readonly { ref: PortRef; check: Precheck }[];
-  connect(from: PortRef, to: PortRef, o?: { replacing?: Ulid }): Promise<DispatchResult>; disconnectPort(ref: PortRef, dir: 'in' | 'out'): Promise<DispatchResult>;
-  firstFit(type: TypeRef, def: NodeDef, dir: 'in' | 'out'): string | null };   // 还不在图里的节点上第一个能接这种类型的端口（快速添加、插入连线）
-// W.06.13 nest/
-export type NestApi = { peek(nodeId: Ulid): void; closePeek(): boolean; peekOpen(): boolean;
-  beforeSwitch(from: Scope, to: Scope): void; afterSwitch(from: Scope, to: Scope): void; docSwitched(): void;   // docSwitched：切换会话后的进入转场（U.09.04-R5，K104）
-  locate(t: { scope: Scope; nodes: readonly Ulid[] }): void };
+export type LinkApi = {
+  targets(from: PortRef): readonly { ref: PortRef; check: Precheck }[];
+  connect(from: PortRef, to: PortRef, o?: { replacing?: Ulid }): Promise<DispatchResult>;
+  disconnectPort(ref: PortRef, dir: 'in' | 'out'): Promise<DispatchResult>;
+  firstFit(type: TypeRef, def: NodeDef, dir: 'in' | 'out'): string | null;
+};
+export type LinkCtl = LinkApi & {
+  begin(ref: PortRef, dir: 'in' | 'out', screen: Pt, alt: boolean): boolean;
+  move(screen: Pt): void;
+  end(screen: Pt): Promise<void>;
+  cancel(): void;
+  hover(target: Element | null, screen: Pt): void;
+  clickTool(target: Element): boolean; // elementFromPoint命中[data-edge-tool]后处理插入/删除并返回true，屏蔽空白框选/平移
+};
+export type LayoutApi = { tidy: EngineCommands['tidy']; busy(): boolean; finish(): void };
+export type KeyboardApi = { exec: EngineCommands['exec'] };
+export type MinimapApi = { mount(host: HTMLElement): () => void };
+export type NestApi = {
+  peek(nodeId: Ulid): void;
+  closePeek(): boolean;
+  peekOpen(): boolean;
+  beforeSwitch(from: Scope, to: Scope): void;
+  afterSwitch(from: Scope, to: Scope): void;
+  docSwitched(): void;
+  locate(t: { scope: Scope; nodes: readonly Ulid[] }): void;
+};
+export type NestModuleApi = NestApi & {
+  highlight: EngineCommands['highlight'];
+  mountCard(host: HTMLElement): () => void;
+};
+export type GhostApi = { sync(): void };
+export type RunBridgeApi = { bind(doc: BoundDoc | null): void; resync(): void };
 // W.06.12 minimap/paint.ts
-export type ThumbPainter = { paint(cv: HTMLCanvasElement, src: { model: GraphModel; scope: Scope; live?: LiveRun | null },
-  o: { mode: 'thumb' | 'mini' | 'card' | 'peek'; mark?: Ulid; view?: View }): { s: number; ox: number; oy: number } };
+export type ThumbPainter = {
+  paint(cv: HTMLCanvasElement, src: { model: GraphModel; scope: Scope; live?: LiveRun | null },
+    o: { mode: 'thumb' | 'mini' | 'card' | 'peek'; mark?: Ulid; view?: View }): { s: number; ox: number; oy: number };
+};
+
+export type Disposable = { dispose?(): void };
+export type ModuleFactory<T> = (ctx: EngineCtx) => T & Disposable;
+export type ModuleFactories = {
+  geom: ModuleFactory<Geom>; pool: ModuleFactory<Pool>; vp: ModuleFactory<ViewportApi>; lod: ModuleFactory<LodApi>;
+  nodes: ModuleFactory<NodeLayer>; edges: ModuleFactory<EdgeLayer>; sel: ModuleFactory<SelectionCtl>; drag: ModuleFactory<DragCtl>;
+  drop: ModuleFactory<DropApi>; link: ModuleFactory<LinkCtl>; thumbs: ModuleFactory<ThumbPainter>;
+  minimap: ModuleFactory<MinimapApi>; nest: ModuleFactory<NestModuleApi>; ghost: ModuleFactory<GhostApi>;
+  runBridge: ModuleFactory<RunBridgeApi>; layout: ModuleFactory<LayoutApi>; keyboard: ModuleFactory<KeyboardApi>;
+  pointer: ModuleFactory<PointerApi>;
+};
+// MODULE_ORDER 保持既有18槽位与先后顺序；AutoPan由pointer内部持有，不增槽。
 ```
 - `GraphModel`、`NodeRec`、`CanvasSelection`、`LiveRun`、`Precheck` 分别来自 `W.03.01`、`W.03.03`、`W.03.04`、`W.05` 的导出类型（`W.01-R6`）。
 - `NodeShape` 的端口类型：声明里是 `$T` 的端口取 `OpsApi.portTypes(scope)` 的推断结果（`W.05` §4.1，`P.09` K99），推断不到为声明值；显示类别按 `C.04.01-R4`。`firstFit` 用 `OpsApi.fits(src, dst)`（同样是 K99 新增）判断两个数据类型能不能接。
-- 模块用工厂创建：`createXxx(ctx): Xxx & { dispose(): void }`，由 `engine.ts` 按 §6.1 的顺序组装；`minimap` 工厂额外提供 `mount(host): () => void`，`nest` 工厂额外提供 `mountCard(host): () => void`，分别由 `cmd.mountSlot('minimap'|'nestCard', host)` 转交；模块之间不互相 import 实现文件，只用 `EngineCtx` 上的接口。
-- 构造函数第三个参数 `modules?: Partial<ModuleFactories>` 是各叶子模块工厂的唯一注入点（`W.06.01` 定义）。未提供的工厂对应的 `EngineCtx` 字段为空，调用方须判空并按空操作处理；测试可注入空实现验证组装顺序和销毁行为。
-- 生产入口不得遗漏已经实现的基础模块：`Canvas.tsx` 必须注入 geom、pool、vp、lod、nodes、edges，按 MODULE_ORDER 创建，并加载 node/edge/note/widgets/lod 样式。该接线与真实组合回归归 `W.06.16`（K459）；viewport内部已有background/wheel/resize，不重复构造。后续交互工厂按各自叶子白名单逐一追加。
+- 模块用工厂创建：`createXxx(ctx): Xxx & { dispose(): void }`，由 `engine.ts` 按 §6.1 的既有 `MODULE_ORDER` 组装；W.06.07、W.06.08、W.06.09、W.06.11、W.06.12、W.06.13、W.06.15 的具体返回接口按 EngineCtx 槽位表。`AutoPanApi` 是 W.06.07 `PointerApi` 的成员，不新增槽位、不改 `MODULE_ORDER`。`minimap.mount(host)` 与 `nest.mountCard(host)` 分别由 `cmd.mountSlot` 转交；模块之间只用 EngineCtx 接口。
+- `cmd` 与 `life` 是每个 EngineCtx 实例固定提供的引擎门面，不随工厂省略；已有各模块槽位继续可选。未提供工厂时槽位为空，命令走 §4.2 的空行为；测试仍可注入空模块验证 K421 原组装/销毁顺序。
+- 兼容性：新生产工厂按上述完整接口返回；引擎转发新能力时仍须方法级判空（例如 mount、bind、highlight）。K421 既有测试工厂允许只提供 dispose 或旧的 resync，不得为适配新增方法改写 stubModules、日志、逆序销毁栈或原断言。ctxKeys 将既有 18 个槽位全部映射到同一个 EngineCtx 实例，工厂返回后再赋值；构造中不缓存后序模块，使用时读取 ctx 槽位。命令、fullSyncTask/resync/ghost等旧Extra访问同步改为同一ctx来源，不残留两个槽路由。
+- `cmd` 在创建任何模块之前初始化为同一个稳定命令对象，`ctx.cmd()` 始终返回它。命令执行时读取当前模块，构造期间无模块时按 §4.2 的既有空行为；不返回尚未初始化的 this.cmd。`life` 同样先于工厂创建，不重放历史通知，返回的退订函数幂等。
+- 评审与验收：七叶只负责各自 Vitest/jsdom 编号，W.06.17 接收真实 Canvas 与真实模块的组合回归。所有 Playwright/e2e/visual 编号均由 W.12 第⑫片接收并拥有相应 spec；性能预算由 W.11 接收。W.12 当前冻结只代表单元设施已交付，浏览器与基准设施未就绪时保留待验收记录，不提前记为通过。
+
+### 4.5 交互共用文案（W.06.07 唯一维护者）
+
+W.06.07 在 `web/src/lib/i18n/zh.ts` 登记下列 keys；其他交互叶只能通过 `deps.t` 使用，不改文案表，也不在代码写中文字面量。表是本片交付清单，含 `canvas.interact.*`、`canvas.peek.*`、`canvas.run.*` 与 group label；已有键不重复覆盖。预检失败 `Precheck` 的 `textKey`/vars 原样传给 `deps.t`。`DispatchResult.blocked` 仅有 reason，没有 textKey：有对应预检结果时复用它，否则按本节 reason 表显示提示；不扩 OpsApi 或结果结构。已有 `common.scopeGone`、`common.undo`、`canvas.node.*` 继续复用。
+
+| Key | 中文 | 使用叶 |
+|---|---|---|
+| `canvas.interact.readonly` | 现在不能编辑 | W.06.09 |
+| `canvas.interact.offline` | 已断开，恢复后可以编辑 | W.06.09 |
+| `canvas.interact.undo.empty` | 没有可撤销的操作 | W.06.09 |
+| `canvas.interact.clip.empty` | 剪贴板里没有可以粘贴的节点 | W.06.09 |
+| `canvas.interact.clip.tooLarge` | 选中的内容太多，不能复制 | W.06.09 |
+| `canvas.interact.clip.skipped` | 有 {n} 个节点的类型在这里不可用，已跳过 | W.06.09 |
+| `canvas.interact.delete.nodes` | 已删除 {n} 个节点 | W.06.09 |
+| `canvas.interact.delete.edges` | 已删除连线 | W.06.09 |
+| `canvas.interact.delete.notes` | 已删除便签 | W.06.09 |
+| `canvas.interact.delete.frozen` | 有 {n} 个冻结的节点没有删除 | W.06.09 |
+| `canvas.interact.group.needTwo` | 先选中至少 2 个节点 | W.06.09 |
+| `canvas.interact.layout.empty` | 没有可以整理的节点 | W.06.11 |
+| `canvas.interact.layout.frozen` | 有 {n} 个冻结的节点没有移动 | W.06.11 |
+| `canvas.interact.link.replaced` | 已替换原来的连线 | W.06.08 |
+| `canvas.interact.link.disconnected` | 已断开连线 | W.06.08 |
+| `canvas.interact.link.disconnectedCount` | 已断开 {n} 条连线 | W.06.08 |
+| `canvas.interact.link.willReplace` | 将替换原连线 | W.06.08 |
+| `canvas.interact.link.assign` | 逐项执行 | W.06.08 |
+| `canvas.interact.link.sourceGone` | 源节点已被删除 | W.06.08 |
+| `canvas.interact.link.addIncompatible` | 类型不兼容，已放在旁边 | W.06.07 |
+| `canvas.interact.kbd.output` | 选择输出端口：{name} · {type} | W.06.09 |
+| `canvas.interact.kbd.noTarget` | 没有能接的端口 | W.06.09 |
+| `canvas.interact.kbd.target` | 连到 {node} 的 {port}（{i} / {n}） | W.06.09 |
+| `canvas.interact.kbd.connected` | 已连接 | W.06.09 |
+| `canvas.interact.kbd.cancelled` | 已取消连线 | W.06.09 |
+| `canvas.interact.clip.copied` | 已复制 {n} 个节点 | W.06.09 |
+| `canvas.group.label` | 子图 | W.06.09 |
+| `canvas.interact.link.deleted` | 已删除连线 | W.06.08 |
+| `canvas.interact.link.insert` | 插入节点 | W.06.08 |
+| `canvas.interact.link.delete` | 删除连线 | W.06.08 |
+| `canvas.interact.blocked.frozen` | 节点已冻结，不能修改 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.param_locked` | 参数已锁定，不能修改 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.unknown_type` | 未知节点类型 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.no_port` | 端口不存在 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.direction` | 端口方向不匹配 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.cross_scope` | 不能跨层连线 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.incompatible` | 端口类型不兼容 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.cycle` | 环只能通过循环节点形成 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.duplicate_edge` | 连线已存在 | W.06.07/.08/.09 |
+| `canvas.interact.blocked.group_invalid` | 当前选择不能打包为子图 | W.06.07/.09 |
+| `canvas.interact.blocked.label_length` | 名称长度不符合要求 | W.06.07/.09 |
+| `canvas.interact.blocked.too_many_tags` | 标签数量超过上限 | W.06.07/.09 |
+| `canvas.peek.aria` | {name} 的预览 | W.06.13 |
+| `canvas.peek.close` | 关闭预览 | W.06.13 |
+| `canvas.peek.root` | 根图 | W.06.13 |
+| `canvas.peek.count` | {nodes} 个节点 · {edges} 条连线 | W.06.13 |
+| `canvas.peek.subCount` | {name} · {n} 个节点 | W.06.13 |
+| `canvas.peek.back` | 回到「{name}」 | W.06.13 |
+| `canvas.peek.children` | 里面还有 | W.06.13 |
+| `canvas.peek.readonly` | 只读预览 · 运行状态实时刷新 | W.06.13 |
+| `canvas.peek.tree` | 在结构树中定位 | W.06.13 |
+| `canvas.peek.enter` | 进入编辑 ↵ | W.06.13 |
+| `canvas.peek.state.running` | 运行中 | W.06.13 |
+| `canvas.peek.state.waiting` | 等待中 | W.06.13 |
+| `canvas.peek.state.failed` | 失败 | W.06.13 |
+| `canvas.peek.state.done` | 已完成 | W.06.13 |
+| `canvas.peek.state.idle` | 待运行 | W.06.13 |
+| `canvas.run.queued` | 排队中 | W.06.15 |
+| `canvas.run.queuedAhead` | 排队中 · 前面 {n} 个 | W.06.15 |
+| `canvas.run.parts` | {done} / {total} 份 | W.06.15 |
+| `canvas.run.waiting` | 等待审批 · {time} | W.06.15 |
+| `canvas.run.seconds` | {seconds}s | W.06.15 |
+| `canvas.run.cached` | 缓存 | W.06.15 |
+
+`blocked.reason='readonly'` 复用 `canvas.interact.readonly`（离线复用 offline），其余 reason 严格对应 `canvas.interact.blocked.<reason>`，不假造 `DispatchResult.textKey`。撤销 action 复用 `common.undo`；若该键尚缺，由 W.06.07 在本次唯一文案白名单内补齐“撤销”。运行 round/上次/重跑等由既有 NodeLayer 的 `canvas.node.*` 渲染，不新增第二套运行标签。类型名、节点名、版本/pin 与服务端 error.message/note 是数据，原样安全写入，不作中文字面量。
 
 ## 5. 数据结构
-- 协议类型只从 `@/lib/protocol` 导入；store 状态类型从 `@/state/*` 导入类型（`W.01-R6`）。
-- 本枝私有结构：§4.2–§4.4 的全部类型；各叶子内部的缓存结构写在各叶子里。
-- 引擎不持有图数据副本：节点、连线、便签一律从 `ctx.model()` 现取；DOM 元素上只挂 `data-node-id`、`data-edge-id`、`data-note-id`、`data-port`、`data-dir`、`data-ctl`（`G.04.06`）。
-- DOM 骨架（`W.06.01` 建，层次从下到上，`U.10.01-R8`、`U.06` §3）：
 ```
 div.hx-canvas[tabindex=0][role=application]   ← 根；.lod-2 / .lod-3（W.06.05）；.is-zooming .is-panning .is-linking .is-readonly .is-pan-tool
 ├─ div.hx-canvas__bg                           ← 网格、光晕、颗粒、暗角、指针柔光（W.06.02，U.10.01、U.23-R7）
@@ -264,7 +428,7 @@ div.hx-canvas[tabindex=0][role=application]   ← 根；.lod-2 / .lod-3（W.06.0
 ## 6. 行为
 
 ### 6.1 组装顺序
-`engine.ts` 构造时依次创建：frame → scene → geom（W.06.10）→ pool（W.06.06）→ viewport（W.06.02）→ lod（W.06.05）→ nodes（W.06.03）→ edges（W.06.04）→ sel / drag / drop（W.06.07）→ link（W.06.08）→ thumbs、minimap（W.06.12）→ nest（W.06.13）→ ghost（W.06.14）→ runBridge（W.06.15）→ layout（W.06.11）→ keyboard（W.06.09）→ pointer 路由（W.06.07，最后挂监听）。销毁顺序相反。
+`engine.ts` 构造时依次创建：frame → scene → geom（W.06.10）→ pool（W.06.06）→ viewport（W.06.02）→ lod（W.06.05）→ nodes（W.06.03）→ edges（W.06.04）→ sel / drag / drop（W.06.07）→ link（W.06.08）→ thumbs、minimap（W.06.12）→ nest（W.06.13）→ ghost（W.06.14）→ runBridge（W.06.15）→ layout（W.06.11）→ keyboard（W.06.09）→ pointer 路由（W.06.07，最后挂监听）。顺序与工厂槽位集合保持K421不变；AutoPan由pointer内部持有。销毁顺序相反。
 
 ### 6.2 每帧的处理顺序
 所有 DOM 写入都在 `requestAnimationFrame` 里、按下列阶段执行；没有脏数据时不申请帧（`U.17-R3`）。
@@ -284,8 +448,8 @@ div.hx-canvas[tabindex=0][role=application]   ← 根；.lod-2 / .lod-3（W.06.0
 ### 6.3 store 订阅（W.06.01 负责接线，处理在各模块）
 | 来源 | 订阅 | 交给 |
 |---|---|---|
-| graph `change` | `subscribe(s => s.change)` | 转成 `SceneChange`（只保留当前层的元素）→ `struct` / `patch`；`groupId === drag.activeGroup()` 时被拖节点的位置不从 store 回写（`W.05` §6.8 第 3 步）；`source='remote'` 且操作者是模型 → `nodes.flash(id,'model')`（`U.12` §4） |
-| view `scope` | `subscribe(s => s.scope)` | §6.4 换层 |
+| graph `change` | `subscribe(s => s.change)` | 转成 `SceneChange`；`full` 先通知`life.onFull`再全量同步。`groupId===drag.activeGroup()`时被拖节点与便签的位置不从store回写；模型远端修改由nodes.flash显示 |
+| view `scope` | `subscribe(s => s.scope)` | 先通知`life.onScope(from,to)`取消局部手势/动画，再执行 §6.4 换层 |
 | view `view` | `subscribe(s => s.view)` | 只在别人改了 store 时（切层恢复）`viewport.apply` |
 | ui `selections.get(selectionKey)` | 选择器 + 引用相等 | `nodes` / `edges` 画选中 |
 | ui `tool`、`net`、`layout.fitInsets` | 选择器 | 光标样式、只读、适应画布避让 |
@@ -295,24 +459,25 @@ div.hx-canvas[tabindex=0][role=application]   ← 根；.lod-2 / .lod-3（W.06.0
 | theme | `deps.theme.subscribe` | 缩略图、小地图重画；`motion` 变化时转场与流动动画按新开关 |
 
 ### 6.4 换层
-URL 变化 → 工作区 `setLocation` → view `enterScope(scope)` → 引擎收到 `scope` 变化：
-1. `nest.beforeSwitch(from, to)`：记下转场原点（W.06.13）。
-2. `pool.switchScope(from, to)`：摘下上一层元素、挂上新一层（W.06.06）；`nodes.sync({full:true})`、`edges.sync({full:true})`；`runBridge.resync()`（W.06.15）、`ghost.sync()`（W.06.14）补写本层的运行状态和幽灵元素（K104）。
-3. `needsFit` → `cmd.fit({animate:false})` 后 `markFitted`；否则 `viewport.apply(view)`（`U.07.02-R1`：转场前先定好视图）。
-4. `nest.afterSwitch(from, to)`：播放转场；返回时选中并闪刚离开的容器节点（`U.07.02`）。
-- 引擎自己不改当前层：双击、Enter、Esc 只发 `nav.enter` / `nav.leave`，由路由改 URL 后走上面的流程（`W.02.01` §6.3）。
+URL变化 → 工作区`setLocation` → view `enterScope(scope)` → 引擎收到scope变化：
+1. 先通知 `life.onScope(from,to)`，取消拖动、框选、拖线、键盘连线和布局动画（换层不提交整理），再 `nest.beforeSwitch(from,to)` 记录转场原点。通知发生时 view store 已含新 scope，依赖旧 scope 的清理必须用回调参数和手势保存的旧文档/层，不能从 ctx.scope() 猜旧值。
+2. `pool.switchScope(from,to)`摘挂元素；nodes/edges全量同步；`runBridge.resync()`、`ghost.sync()`补写当前层投影。
+3. 需要适配时经稳定`cmd.fit({animate:false})`，否则`viewport.apply(view)`。
+4. `nest.afterSwitch(from,to)`播放转场；返回时选择并闪刚离开的容器节点。
+
+绑定/解绑由 W.06.07 接线，次序固定：先退订旧 store；保持旧 `ctx.doc()` 与旧 DOM 池可用时，调用 `runBridge?.bind?.(null)` 并通知 `life.onBind(null)`，取消旧手势、预览、定时器、运行态及排队回调；再清空 live/pending、切换 doc 和 DOM 池。新文档未 ready 时 RunBridge 保持 null，不通知非空 onBind；首次变为 ready 时调用 `runBridge?.bind?.(doc)`、通知 `life.onBind(doc)`，在 struct 阶段先 nodes/edges 全量同步，再 `runBridge?.resync?.()`。同一 doc 从 ready 退回 loading/error 时也先解绑交互与运行订阅，恢复 ready 后重新绑定，不沿用旧投影。`change.full` 在同步前通知 `life.onFull`，随后 DOM 同步与投影 resync；完整替换不会先提交正在取消的整理。绑定代次保护旧帧任务、fit Promise 和旧 store 回调，A→B→A 也不能让第一份 A 的迟到工作写入当前 A。destroy 先按上述顺序解绑（仍可访问旧图），再 frame.dispose 和 K421 既有逆序 dispose，最后清除 life 订阅；不得改变模块销毁日志顺序。
 
 ### 6.5 用户修改怎么出去
 | 操作 | 调用 | 叶子 |
 |---|---|---|
-| 拖动节点 / 便签 | `ops.gesture('drag', revert)` → `update(move_nodes)` 每帧 → `end()` | W.06.07 |
+| 拖动节点 / 便签 | 纯节点拖动用 `ops.gesture('drag', revert)` → `update(move_nodes)`（按 W.05 节流）→ `end()`；含便签拖动不建 gesture，松开时一次 `dispatch([move_nodes?, update_note…], {groupId})` | W.06.07 |
 | 方向键移动 | `drag.moveBy` → 一次 `dispatch(move_nodes)` | W.06.09 |
 | 连线、断线、改接 | `ops.canConnect` 预检 → `dispatch(connect / disconnect)` | W.06.08 |
 | 节点上的参数 | `dispatch(set_param)`；数字拖动、滑块用 `gesture('step' / 'slide')` | W.06.03 |
 | 从节点库放下、快速添加 | `dispatch([add_node, connect?])` 一批 | W.06.07 |
 | 删除、复制、粘贴、打包、解散 | `dispatch` 一批 | W.06.09 |
 | 整理布局 | `dispatch(move_nodes)` 一批 | W.06.11 |
-一次用户动作只调一次 `dispatch`（数组），共用一个 `groupId`（`C.05-R3`）。引擎不直接写 graph store（INV-08）。
+用户动作只形成一个可撤销 group：纯节点 gesture 由 W.05 聚合它的 update/end；含便签的混合拖动由一次 Op 数组 dispatch 提交。鼠标、菜单、快捷键各自允许的提交批次见对应叶，不能以分开的 group 破坏同一拖动的撤销原子性。引擎不直接写 graph store（INV-08）。
 
 ### 6.6 只读
 `ctx.readonly()` = `deps.kind ∈ {replay, library}` 或 `doc.stores.readonly` 或 `doc.ops === null` 或 `canvasReadonly(ui)`（`U.14.05`）。只读时：拖动节点、连线、内联控件、删除、粘贴、放下全部不可用（控件 `disabled`，指针不进入这些模式）；平移、缩放、悬停提示照常；选中只在 `selectionKey ≠ null` 时可用（预览浮层不能选中，`U.13.06-R1`）。
@@ -330,6 +495,7 @@ URL 变化 → 工作区 `setLocation` → view `enterScope(scope)` → 引擎�
 | W.06-R8 | 界面文字只来自 `deps.t`（`W.10`）：引擎自己写的键以 `canvas.` 或 `common.` 开头；`OpsApi` 预检返回的 `textKey`（`ops.precheck.*`、`assign.*`）原样传入 `deps.t`；用词以 `P.06` 为准（`P.09` K159） |
 | W.06-R9 | 一个帧任务抛错不影响其他任务：捕获、`console.error`（同一任务名每分钟最多一次），下一帧对当前层做一次全量同步 |
 | W.06-R10 | 节点可以用键盘到达（`Tab`，`W.06.09`）；节点和连线都有可访问名称（`U.16` §3）：节点 `role="group"`、`aria-label` = "{类型} {名称}，{状态}，{N} 个输入、{M} 个输出"；连线逐条的键盘编辑走列表视图（`U.16` §4，K105） |
+| W.06-R11 | W.06.07 提供交互共用 API、引擎命令与生命周期接缝、便签兼容增量和 §4.5 文案；后序交互叶不改共享文件。W.06.17 唯一负责交互工厂的生产 Canvas 注入及真实模块组合回归。浏览器 spec 与执行归 W.12 第⑫片，性能归 W.11；空工厂仍按 K421 行为。 |
 
 ## 7. 不变量
 - 世界容器是唯一按视图变换的元素；节点位置只写 `translate3d`（`U.17-R1`、`R4`）。
@@ -342,7 +508,7 @@ URL 变化 → 工作区 `setLocation` → view `enterScope(scope)` → 引擎�
 | 情况 | 处理 |
 |---|---|
 | 节点类型的 NodeDef 还没加载或不存在 | `shape.known=false`：按紧凑宽度画只有头部的占位节点，类型行写"未知节点类型"，同时 `catalog.actions.nodeDef(type)`；加载后重建 |
-| `dispatch` 结果为 `blocked` | 按 `Precheck.textKey` 在指针旁显示一行原因（1.6 秒），不弹提示 |
+| `dispatch` 结果为 `blocked` | 复用已有失败Precheck的textKey/vars，缺预检时按§4.5映射reason，在指针旁显示1.6秒；DispatchResult没有textKey |
 | `dispatch` 结果为 `rejected` / `dropped` / `proposal` | 提示由 `W.05` 负责，引擎只恢复视觉（拖动回到 store 里的位置） |
 | 帧任务抛错 | W.06-R9 |
 | store 里的选中引用了已不存在的元素 | 画的时候跳过；清理由工作区调 `pruneSelection`（`W.03.03`） |
@@ -359,7 +525,7 @@ URL 变化 → 工作区 `setLocation` → view `enterScope(scope)` → 引擎�
 | 内存 | 反复创建、删除 200 节点 10 次，堆不持续增长 |
 
 ## 10. 验收标准
-1. 16 个叶子的验收全部通过。
+1. 17 个叶子的验收全部通过。
 2. 200 节点、300 连线的基准图上：平移 1 秒、滚轮缩放 1 秒、拖动节点 1 秒、拖线 1 秒、框选 1 秒，Performance 录制无掉帧段、无 > 50ms 长任务、无强制同步布局，React Profiler 提交次数为 0（`Q.08`、`W.11`）。
 3. 主画布与回放画布（或子图库预览）同时存在：两个引擎互不影响，关闭后没有残留监听（`W0601-T8`）。
 4. ESLint：`canvas/core/` 下 import `react` 或 `@/ops/queue` 报错（`W.01` §4）。
@@ -369,6 +535,7 @@ URL 变化 → 工作区 `setLocation` → view `enterScope(scope)` → 引擎�
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-09 | K459：新增W.06.16生产装配修复叶，明确Canvas入口必须注入已交付基础模块并加载渲染CSS | ⑪c开放前真实生产路径核对发现geom/pool/vp及样式入口缺失，不通过修改模块算法修补接线 |
+| 2026-12-09 | K462/K466：W.06.07先提供共享接口、命令/life、便签兼容与共用文案；W.06.17限两文件生产注入与真实模块组合；七叶浏览器spec和执行归W.12第⑫片，性能归W.11 | ⑪c共享文件单一所有者；W.12当前只冻结单元设施，不能把组合单测记为浏览器/性能通过 |
 | 2026-11-23 | 首版：目录、共用类型、模块接口、帧阶段、订阅表 | 第 6 棒；`P.09` K94–K101 |
 | 2026-11-23 | `CanvasKind` 去掉 `peek`（预览浮层是 canvas 简化图）；接口补 `CanvasKeys.overlay`、`PointerApi.last`、`DragApi.moveBy` 的 `groupId`、`Geom.forModel`、`NestApi.docSwitched`、`cmd.exec`、`tree.locate`；§6.2 `patch` 阶段加 W.06.14；§6.4 第 2 步补 `runBridge.resync`、`ghost.sync`；R2、R10 措辞 | 第 7 棒写 `W.06.09`–`W.06.15`；`P.09` K103–K105 |
 | 2026-11-23 | §4.2 `addNode` 的 `d` 加 `meta`；新增引擎命令 `addNote` | 第 8 棒写 `W.07.02`、`W.07.11`；`P.09` K111、K114 |

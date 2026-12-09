@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | W.06 画布引擎 |
 | 下级 | 无 |
-| 状态 | 草稿 |
+| 状态 | 已审 |
 | 素材 | 设13（快捷键、键盘操作）；demo v0.5 `26_keys.js`（方向键 1 / 5 格、`Esc` 的顺序、`deleteSel`、`duplicate` 偏移 40、`group`、`autoLayout`）；`U.16` §3；`P.09` K104、K105 |
-| 最后修改 | 2026-11-23 |
+| 最后修改 | 2026-12-09 |
 
 ## 1. 职责
 画布上全部键盘操作的处理函数：通过 `deps.keys`（`CanvasKeys`，`W.02.04` 的适配）注册 `W.06` §4.2 列出的每个 `CanvasShortcutId`；节点之间的键盘焦点（`Tab`）、键盘连线（`C`）、方向键移动、删除、全选、复制 / 粘贴 / 原地复制、打包 / 解散子图、撤销 / 重做后定位、`Esc` 的逐级处理；以及引擎命令 `cmd.exec`，让停靠栏、右键菜单、命令面板执行与快捷键相同的动作。
@@ -66,6 +66,8 @@ export function parse(text: string): ClipData | null;                         //
 export function rekey(d: ClipData, newId: () => Ulid): { data: ClipData; map: Map<Ulid, Ulid> };   // 所有节点、连线、便签（含子图里的）换新 ID
 export function toOps(d: ClipData, scope: Scope, at: Pt, known: (type: string) => boolean): { ops: OpDraft[]; skipped: number; ids: { nodes: Ulid[]; notes: Ulid[] } };
 ```
+文内sel.set只列nodeIds的示例实际须展开完整 `{nodeIds, edgeIds:[], noteIds:[]}`，清选中传三种空数组，不改共享接口。
+
 `cmd.exec(id, o?)`（`W.06` §4.2，K104）：`id` 为 `CanvasShortcutId`，`o.at` 为屏幕坐标（右键菜单打开处，粘贴、快速添加用），`o.target` 为菜单的目标；执行与按键相同的处理函数，返回是否执行了。
 
 ### 4.1 依赖
@@ -96,6 +98,8 @@ export function toOps(d: ClipData, scope: Scope, at: Pt, known: (type: string) =
 ### 6.1 注册与生效条件
 - 只有 `deps.keys` 不为 null（主画布）时注册；`dispose` 注销全部。每个处理函数返回 true 表示已处理（`W.02.04` §4.2）。
 - 生效条件 `when`：已绑定文档，且焦点在画布根元素之内或在 `document.body` 上（没有其他元素持有焦点）。`Tab` / `Shift+Tab`、`C`、`Shift+F10` 只在焦点在画布之内时生效（否则会抢走页面的 `Tab` 导航）。输入框里不生效由 `W.02.04` §6.1 第 ⑤ 层保证（`U.13.04-R1`）。
+- 有效画布快捷键通过 `when` 与输入框过滤后，在执行对应命令前调用 `ctx.life.interrupt()` 一次，使整理动画先收尾；不生效的按键不通知。`cmd.exec` 走同一执行入口，不叠加第二次通知；命令门面从 `ctx.cmd()` 延迟读取，不捕获尚未组装的后序模块。
+- 构造时文档可为空；订阅 `life.onBind` 管理当前文档的 graph 订阅，`onBind(null)`、`onScope`、`onFull` 取消键盘连线、清焦点/pin/方向键分组及待决 reveal/clipboard 回调。旧文档/旧层清理使用保存的目标，异步回调检查绑定代次；剪贴板 `memo` 按 §5 保留。`dispose` 退订全部 life/store 订阅并注销按键、copy/paste。
 - 只读（`W.06` §6.6）时，编辑类动作（删除、粘贴、原地复制、打包、解散、方向键移动、键盘连线、快速添加、整理布局、撤销、重做）不执行：返回 true 并在画布上显示一行"现在不能编辑"（离线时"已断开，恢复后可以编辑"）1.6 秒；导航、选择、视图、复制仍可用。
 
 ### 6.2 各快捷键
@@ -178,7 +182,7 @@ export function toOps(d: ClipData, scope: Scope, at: Pt, known: (type: string) =
 ## 8. 错误处理
 | 情况 | 处理 |
 |---|---|
-| `dispatch` 结果为 `blocked` | 在画布上显示 `Precheck.textKey` 的说明 1.6 秒 |
+| `dispatch` 结果为 `blocked` | 有失败预检时显示其textKey/vars，否则按W.06§4.5的blocked.reason文案映射显示1.6秒；DispatchResult没有textKey |
 | `rejected` / `dropped` / `proposal` | 提示由 `W.05` 负责；本文不再提示 |
 | 剪贴板内容不是本格式、版本不对 | 什么也不做 |
 | 剪贴板内容超过上限 | 复制时提示"选中的内容太多，不能复制"；粘贴时 `parse` 返回 null |
@@ -202,8 +206,8 @@ export function toOps(d: ClipData, scope: Scope, at: Pt, known: (type: string) =
 8. 断开服务后按 `Delete`、`Ctrl+V`：不提交，画布显示"已断开，恢复后可以编辑"；`Tab`、`1`、`Ctrl+C` 照常。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/core/interact/keyboard.ts`、`focus.ts`、`clipboard.ts`、`keyboard.css`（`is-kbd`、视觉隐藏的 aria-live 区域、画布上的一行提示），以及 `keyboard.test.ts`、`focus.test.ts`、`clipboard.test.ts`；`web/tests/e2e/canvas-keyboard.spec.ts`。
-- 不许碰的文件：`web/src/shell/keys/`（注册中心在 `W.02.04`；`overlay` 适配在 `W.06.01` 的 `adapters.ts`）、`interact/pointer.ts`、`select.ts`、`drag.ts`、`link.ts`、`render/`、`nest/`、`web/src/state/`、`web/src/ops/`、`schema/builtin/shortcuts.yaml`。
+- 要建 / 要改的文件：`web/src/canvas/core/interact/keyboard.ts`、`web/src/canvas/core/interact/focus.ts`、`web/src/canvas/core/interact/clipboard.ts`、`web/src/canvas/core/interact/keyboard.css`、`web/src/canvas/core/interact/keyboard.test.ts`、`web/src/canvas/core/interact/focus.test.ts`、`web/src/canvas/core/interact/clipboard.test.ts`。
+- 不许碰的文件：`web/src/shell/keys/`、`web/src/canvas/core/interact/pointer.ts`、`web/src/canvas/core/interact/select.ts`、`web/src/canvas/core/interact/drag.ts`、`web/src/canvas/core/interact/link.ts`、`web/src/canvas/core/render/`、`web/src/canvas/core/nest/`、`web/src/canvas/core/types.ts`、`web/src/canvas/core/engine.ts`、`web/src/lib/i18n/zh.ts`、`web/src/state/`、`web/src/ops/`、`schema/builtin/shortcuts.yaml`。
 - 函数签名：见 §4。
 - 测试用例（jsdom；假 `keys` 记录注册并可手动触发；假 `ops`；假剪贴板事件）：
   - `W0609-T1 注册`：`deps.keys` 非空时 `W.06` §4.2 的 27 个 id 各注册 1 次；`dispose` 后 0 个；`deps.keys=null` 时不注册
@@ -224,7 +228,14 @@ export function toOps(d: ClipData, scope: Scope, at: Pt, known: (type: string) =
   - `W0609-T16 只读`：`readonly()=true` 时 `Delete`、`Mod+V`、方向键、`C`、`Mod+Z` 不 `dispatch`、不调 `undo`，返回 true 并显示提示；`Tab`、`1`、`Mod+C` 照常
   - `W0609-T17 exec`：`cmd.exec('clip.paste', {at})` → 先 `navigator.clipboard.readText`，拒绝时用 `memo`；`cmd.exec('layout.tidy')` → `cmd.tidy` 1 次
   - `W0609-T18 打包`：选中 1 个按 `Mod+G` → 提示、不 `dispatch`；选中 3 个 → `group` 的 `new_id` 来自 `deps.newId`
-  - `W0609-T19 端到端`：§10 验收 1–8（Playwright，`anydoor --fake-llm`）
-- 允许使用的依赖：无运行时依赖（`navigator.clipboard` 为浏览器 API）；测试用 `vitest`、`jsdom`、`@playwright/test`。
+  - `W0609-T20 中断与生命周期`：有效画布快捷键执行前调用 `ctx.life.interrupt()` 一次，且早于对应命令；焦点条件不满足、输入框接收的按键不打断；换文档/null、scope/full 取消键盘连线、焦点pin和方向键分组，旧reveal/clipboard回调无效；dispose后life/store/keys/copy/paste均退订。
+- 在其他叶子跑的测试用例（不算本叶子的完成条件）：
+  - `W0609-T19 端到端`：第⑫片 W.12 在生产应用和 Playwright 基础设施就绪后执行§10验收1–8；spec `web/tests/e2e/canvas-keyboard.spec.ts`，由 W.12 持有并执行。
+- 允许使用的依赖：无运行时依赖（`navigator.clipboard` 为浏览器 API）；本叶单元测试用 `vitest`、`jsdom`。浏览器验收由第⑫片 W.12 接收。
 - 禁止事项：`G.02.05` 全部（特别是 R6、R24、R25、R26）；另：不在 `shell/keys/` 以外 `addEventListener('keydown')`；不在页面加载时读取剪贴板；剪贴板里的内容不经预检不提交；不把剪贴板数据放进 `innerHTML`；不提供解除急停的快捷键。
-- 完成标志：`G.14` 全部条件；§10 八条验收通过。
+- 完成标志：`G.14` 全部条件；本叶单元测试 `W0609-T1`–`T18`、`T20` 通过。§10 的生产浏览器验收由第⑫片 W.12 执行 `W0609-T19`。
+
+## 变更记录
+| 日期 | 变更 | 原因 |
+|---|---|---|
+| 2026-12-09 | K466：共享接口/life/文案由.07提供，精确白名单、单元与跨叶编号收口；生产组合由.17，浏览器归W.12第⑫片、性能归W.11 | ⑪c开工复查；不以单元通过代替浏览器或性能验收 |
