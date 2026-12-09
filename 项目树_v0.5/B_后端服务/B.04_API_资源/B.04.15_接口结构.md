@@ -190,9 +190,10 @@ M1 不做、但响应形状现在就定下来的（`P.09` K292）：`GET /graphs
 3. 生成物和 schema 一致（`go run ./tools/build -check`）
 
 ### 实施卡
-- 要建 / 要改的文件：`schema/api.schema.json`、`tools/schemacheck/api_m1_test.go`、`gen/types.go`、`gen/consts.go`、`gen/union.go`、`web/src/lib/protocol/generated/types.ts`、`web/src/lib/protocol/generated/consts.ts`、`web/src/lib/protocol/generated/wire.ts`
+- 要建 / 要改的文件：`schema/api.schema.json`、`tools/schemacheck/api_m1_test.go`、`gen/types.go`、`gen/consts.go`、`gen/union.go`、`web/src/lib/protocol/generated/types.ts`、`web/src/lib/protocol/generated/consts.ts`、`web/src/lib/protocol/generated/wire.ts`、`internal/app/assets/schema/api.schema.json`
 - 生成物由验证者运行 `go run ./tools/gen` 产出，实施者不手写；改不到的生成物不改。
-- 不许碰的文件：`engine/`、`internal/`、`cmd/`、`tools/gen/`、`tools/relay/`、`tools/build/`、`tools/schemacheck/api_test.go`
+- 同步 `internal/app/assets/schema/api.schema.json`：该文件不是 `tools/gen` 的输出，内容必须与 `schema/api.schema.json` 字节一致；更新后由现有 `internal/app` B0600-T1 与 `internal/app/assets` 的 `TestAssetsCopyMatchesSource` 验证，不改这两个测试。
+- 不许碰的文件：`engine/`、`internal/`（上述逐项列出的嵌入副本除外）、`cmd/`、`tools/gen/`、`tools/relay/`、`tools/build/`、`tools/schemacheck/api_test.go`
 - 测试用例：
   - `B0415-T1 合法例`：§4.2 每个新结构（含 4 个分页结构和 `Effort`）至少一个合法例通过；`NodeDetail` 一个只有必填字段、一个全部字段；`SessionUpdate` 每个字段各单独写一次都通过；`PresenceReport` 用 `editing: []`、省略 `scope`（root）、省略 `cursor` 的合法例通过，另测容器 `scope` 与 cursor x/y
   - `B0415-T2 反例`：每个新结构至少一个反例（缺必填或多出字段）在预期位置失败；另外：`GraphMetaUpdate.base_version` 为 -1、`RunView.pending_approvals` 为 -1、`NodeDetail.attempt` 为 0、`NodeDetail.ctx_ref` 不是 `ws://sha256:…`、`Effort` 为 `medium-high`、`SessionUpdate` 为空对象、`GraphConflictDetails.missed_ops` 的一项缺 `version`、`TypeItem.ref` 为 `方案`（缺版本）、`RunStart.branch` 为 `feature/x`；`PresenceReport` 缺 `editing`、含额外 `actor`、scope 既非 `root` 也非 ULID、cursor 缺 x 或 y、editing 含重复 ULID 均失败。`Model.ref` 的写法（有没有 `/`）由第 ⑦ 片的实现检查，这里不测
@@ -205,6 +206,7 @@ M1 不做、但响应形状现在就定下来的（`P.09` K292）：`GET /graphs
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-10 | R21 验收修正：将 `internal/app/assets/schema/api.schema.json` 纳入实施卡白名单，要求与 schema 源逐字节同步；复用现有 assets 一致性测试 | B.04.15 relay check ⑦ 因嵌入副本未随 x-version/PresenceReport 更新而失败；反馈 `2026-12-10_B.04.15_embedded-schema-asset.md` |
 | 2026-12-10 | R21/K464：状态由冻结重开为已审；新增 `PresenceReport` 和 `POST /graphs/{id}/presence?branch=`，schema 次版本升至 1.2；actor 来自认证上下文，scope 省略表示 root，cursor 为当前 scope 图坐标，editing 是全量替换且空数组表示清空 | P.09 K464 纠正 K415 未落地结构；按 C.01-R17 兼容新增，不改 DataPresence 载荷 |
 | 2026-11-25 | 新建，M1 第 ② 片 `m1-api-schema` 的唯一叶子：`B.04` 是总则不能领取，接口结构集中写在这里；M1 接口清单与 25 个新结构；状态"已审" | `P.09` K260 |
 | 2026-11-25 | 状态改为"冻结"：第 ② 片（`m1-api-schema`）squash 合并进代码仓库 `main`，提交 `ca987fe89a69e57ce2cfccd93c0afd70c66b50d1`（`G.02.06-R21`） | `relay slice` 通过；第一轮整仓测试 `C01-T3`、`C01-T7` 因 `SessionUpdate.pinned` 缺 `default`（`C.01-R12`）失败，补上后通过；整片评审 9 行全部符合；按 `G.08-R3` 由验证者合并 |
