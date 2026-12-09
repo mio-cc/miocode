@@ -7,7 +7,7 @@
 | 上级 | E 内核 engine/ |
 | 下级 | 无 |
 | 状态 | 已审 |
-| 素材 | E.01、E.01.01、E.05.01、E.05.04、C.06.03、P.09 K461 |
+| 素材 | E.01、E.01.01、E.05.01、E.05.04、C.06.03、P.09 K461/K463 |
 | 最后修改 | 2026-12-09 |
 
 ## 1. 职责
@@ -18,7 +18,7 @@
 
 - 不改变 gen.GraphEvent 信封、事件 kind/data、Op 种类、序号或事务语义。
 - 不修改冻结 E.09.01 的 obs.Hub、Writer、EventStore；不把图事件塞进 run/session 事件表。
-- 不持久化额外图事件日志，不实现历史补发、presence 生命周期、鉴权或 HTTP/SSE。
+- 不持久化额外图事件日志，不做历史SSE投影、presence生命周期、鉴权或HTTP；只为B.06.10提供原子观察截点和原始OpRecord。
 - 不修改冻结 E.01.01/E.05.01/E.05.04 设计正文；本独立叶只授权列明的兼容实现增量。
 
 ## 3. 继承的上级约束
@@ -53,6 +53,14 @@ func (h *GraphHub) Close()
 func (s *GraphSub) Close()
 func (s *GraphSub) Lagged() bool
 func (e *Engine) GraphEvents() *GraphHub
+
+// engine/op/observe.go：attach只挂订阅，不再进入Pipeline或存储。
+func (p *Pipeline) Observe(ctx context.Context, graphID, branch string, from int64,
+    attach func()) (head int64, records []gen.OpRecord, tooFar bool, err error)
+
+// engine/graphhub.go：组装观察截点；失败时释放已建立订阅。
+func (e *Engine) OpenGraph(ctx context.Context, graphID, branch string, from int64) (
+    sub *GraphSub, head int64, records []gen.OpRecord, tooFar bool, err error)
 ```
 
 GraphHub 实现 op.GraphBus；订阅键为 `(graphID, branch)`。不从 event.Data 推断分支：DataOpCoalesced、DataValidate 和信封都不带 branch，必须由提交时的 Batch 上下文传入。
@@ -71,12 +79,17 @@ GraphHub 实现 op.GraphBus；订阅键为 `(graphID, branch)`。不从 event.Da
 6. GraphHub.Close 幂等地关闭全部订阅；关闭后Subscribe得到已关闭的订阅且Lagged=false，Publish不再入队。GraphSub.Close幂等，仅取消自身，正常取消不标Lagged；最后一个订阅离开后删除空集合。
 7. Engine.Close 在其现有关闭路径中确保GraphHub关闭，即使等待运行退出返回错误也不得遗留图订阅；不改变Store/Blobs所有权，不吞现有Shutdown错误。
 8. presence未来由产品服务用同一PublishGraph入口发E级事件，本叶不创建presence事件或计时器。
+9. Observe使用与submit相同的graphID锁（先经lockOf短暂取p.mu得到图锁，再持图锁执行观察；不得持p.mu等待图锁）。在锁内先检查ctx，调用attach挂上实时订阅，再用既有Repo.Head及Range取截点；返回前释放图锁。submit的post仍在该锁内，因此提交要么完整在截点之前、只进records，要么在截点之后、只进订阅，不存在中间重复或空洞。attach不得阻塞、访问存储或重入Pipeline。
+10. from=-1表示仅实时，仍返回该分支head但不读历史；from≥0为客户端已确认版本，超过head时按head处理。head-from>5000时tooFar=true、不枚举历史；其余情况读`max(0,from-1) < version ≤ head`，from>0时包含同版本的边界记录，from=0从第1版开始。Range返回按版本升序，记录包含持久化后的完整payload；coalesce已由既有Repo.Coalesce事务更新对应OpRecord，不重造合并日志。from<-1及空图/分支返回既有ErrBadRequest，缺失图/分支沿用ErrRepoNotFound/ErrNotFound链；取消保留ctx错误。
+11. Engine.OpenGraph以Observe的attach闭包创建GraphSub，返回同一截点的订阅/head/原始记录；Head/Range/ctx失败时立即关闭sub并返回错误。tooFar正常返回，由上层发送resync后关闭。已关闭Engine不创建新活跃订阅。
+12. B.06.10把正from的边界记录投影成已有op.coalesced（相同seq/op_id，to为完整当前payload）；更高版本记录投影为op.applied。SSE不把边界伪装成applied或新增事件。现W.05已经按op_id替换coalesced，recent中不存在时完整reload；不需要改变冻结前端协议或仅依赖head递增。
 
 ## 7. 不变量
 
 - 生产事件携带路由上下文但不改变线协议。
 - 原Bus的用户和测试替身无需新增方法；GraphBus优先时不双播。
 - 事务失败无事件，提交后才发布；同版本合并事件和seq0事件均保留。
+- Observe的历史截点与实时订阅按同图锁串行衔接，边界OpRecord反映持久化最新payload；超过5000条只报告resync条件。
 - 慢订阅者不能阻塞Op提交或影响其他订阅。
 
 ## 8. 错误处理
@@ -85,7 +98,7 @@ GraphHub 实现 op.GraphBus；订阅键为 `(graphID, branch)`。不从 event.Da
 
 ## 9. 性能与资源
 
-有界内存、每订阅至多1024事件，无新后台goroutine、定时器或存储。GraphHub锁只保护订阅集合和非阻塞入队。
+有界内存、每订阅至多1024事件，无新后台goroutine、定时器或存储。GraphHub锁只保护订阅集合和非阻塞入队；观察最多读取5001条记录（5000条后续加1条边界），远落后先判tooFar，避免长时间持图锁遍历全部历史。
 
 ## 10. 验收标准
 
@@ -93,10 +106,11 @@ GraphHub 实现 op.GraphBus；订阅键为 `(graphID, branch)`。不从 event.Da
 2. 主分支与其他分支、其他图隔离；coalesced同版本和validate seq0未丢。
 3. 旧Bus fallback可用，双接口配置只向新GraphBus发布一次。
 4. 慢消费者被隔离、Close幂等并发安全，Engine关闭释放全部图订阅。
+5. 观察截点含同版本最新持久payload，截点后的提交只进live；from/tooFar/失败清理和并发衔接均可验证。
 
 ### 实施卡
 
-- 要建 / 要改的文件：`engine/engine.go`、`engine/engine_test.go`、`engine/graphhub.go`、`engine/graphhub_test.go`、`engine/op/pipeline.go`、`engine/op/coalesce.go`、`engine/op/graphbus.go`、`engine/op/graphbus_test.go`。
+- 要建 / 要改的文件：`engine/engine.go`、`engine/engine_test.go`、`engine/graphhub.go`、`engine/graphhub_test.go`、`engine/op/pipeline.go`、`engine/op/coalesce.go`、`engine/op/graphbus.go`、`engine/op/graphbus_test.go`、`engine/op/observe.go`、`engine/op/observe_test.go`。
 - 不许碰的文件：`schema/`、`gen/`、`engine/obs/`、`engine/store/`、`internal/`、`cmd/`、`web/`、其他包的实现文件；不修改旧Bus签名、事件schema或冻结设计。
 - 函数签名：按本叶§4；两处post经同一辅助发布函数传完整graphID/branch上下文。
 - 测试用例：
@@ -104,6 +118,7 @@ GraphHub 实现 op.GraphBus；订阅键为 `(graphID, branch)`。不从 event.Da
   - `E0102-T2 分支和同版本事件`：同图两分支、其他图隔离；applied后coalesced使用相同seq仍完整收到；validate seq0保留，批内顺序不变。
   - `E0102-T3 旧Bus兼容`：只有旧Bus时仍收原事件；同时有GraphBus和旧Bus时仅新接口接一批，普通与coalesce路径一致；nil接口保持旧行为。
   - `E0102-T4 背压与生命周期`：有界溢出只关闭慢订阅并标Lagged，快订阅继续；并发Publish/Close无panic或泄漏；hub/engine关闭后全部订阅结束，正常取消不标Lagged；输入可变字节修改不污染排队事件。
+  - `E0102-T5 观察截点`：同图锁下attach→Head/Range与并发普通/合并提交无丢失或重复；from正值含同版本更新后的payload、0从首版、-1仅实时、超前按head、落后超过5000不读全部历史；Head/Range/取消失败释放订阅，其他图观察可并行。
 - 允许使用的依赖：标准库、gen和既有engine公开测试能力；不新增依赖，不修改依赖方向。
 - 禁止事项：G.02.05全部；不改obs/store/协议，不放宽旧测试，不调用真实模型API，不改工具。
 - 完成标志：G.14全部条件；`go run ./tools/relay check E.01.02` 全部通过。
@@ -113,3 +128,4 @@ GraphHub 实现 op.GraphBus；订阅键为 `(graphID, branch)`。不从 event.Da
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-09 | 新建已审图事件生产接线叶，兼容新增GraphBus及独立按图/分支GraphHub | P.09 K461；旧Bus和事件信封不能表达分支上下文 |
+| 2026-12-09 | 领取前补Observe/OpenGraph原子观察截点、5000阈值与同版本边界记录，增加两文件和T5 | P.09 K463；只按after>since补发会漏掉断线期间的同版本coalesced |

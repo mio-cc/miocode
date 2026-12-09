@@ -70,6 +70,8 @@ func (e *Engine) Close(ctx context.Context) error
 
 // E.01.02 独立增量：按图/分支分发提交后的图事件；不改变 obs.Hub/EventStore。
 func (e *Engine) GraphEvents() *GraphHub
+func (e *Engine) OpenGraph(ctx context.Context, graphID, branch string, from int64) (
+    sub *GraphSub, head int64, records []gen.OpRecord, tooFar bool, err error)
 
 type SecretResolver interface {
     Resolve(ctx context.Context, name string) (string, error)   // 只在发请求的那一刻调用（S.03-R3）
