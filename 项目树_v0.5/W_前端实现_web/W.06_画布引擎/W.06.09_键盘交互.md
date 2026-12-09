@@ -152,8 +152,8 @@ export function toOps(d: ClipData, scope: Scope, at: Pt, known: (type: string) =
 
 ### 6.7 键盘连线（`C`，`U.16` §3）
 1. `start(id)`：节点没有输出端口或画布只读 → 返回 false。进入第一阶段：`outIndex = 0`，该端口加 `is-kbd`（与 `W.06.08` 的 `is-src` 同样式），`announce("选择输出端口：{名称} · {数据类型}")`。
-2. 第一阶段：`↑` / `↓`（`sel.move` 处理函数转来）在输出端口间循环；`Enter` → 第二阶段：`targets = link.targets(from).filter(t => t.check.ok)`；为空 → `announce("没有能接的端口")` 并结束键盘连线。
-3. 第二阶段：`Tab` / `Shift+Tab` 在目标里前后循环（顺序是 `W.06.08` §6.5 的从左到右、从上到下），当前目标：`edges.preview(源端口, 目标端口, 'snap', 类别)`、目标节点不在可见区域内时 `vp.reveal`，`announce("连到 {节点} 的 {端口}（{i} / {n}）")`；`check.replaces` 有值时加"将替换原连线"。
+2. 第一阶段：`↑` / `↓`（`sel.move` 处理函数转来）在输出端口间循环；`Enter` → 第二阶段：`targets = link.targets(from).filter(t => t.check.ok)`；为空 → `announce("没有能接的端口")` 并结束键盘连线；非空时第 1 个兼容目标（`ti=0`）立即成为当前目标，按第 3 步预览并播报。
+3. 第二阶段：初始当前目标为第 1 个兼容目标；`Tab` / `Shift+Tab` 在目标里前后循环（顺序是 `W.06.08` §6.5 的从左到右、从上到下），当前目标：`edges.preview(源端口, 目标端口, 'snap', 类别)`、目标节点不在可见区域内时 `vp.reveal`，`announce("连到 {节点} 的 {端口}（{i} / {n}）")`；`check.replaces` 有值时加"将替换原连线"。进入第二阶段时也立即对第 1 个目标执行本步。
 4. `Enter` → `link.connect(from, to)`；结果 `applied` / `merged` → `announce("已连接")`；结束键盘连线。
 5. `Esc` → 取消：去掉 `is-kbd`、`edges.preview(null)`，`announce("已取消连线")`。换层、换文档、图被整图替换时同样取消。
 
@@ -223,7 +223,7 @@ export function toOps(d: ClipData, scope: Scope, at: Pt, known: (type: string) =
   - `W0609-T11 上限`：501 个节点 → 复制失败提示；`parse` 超过 2MB → null
   - `W0609-T12 撤销定位`：`undo` 返回 `done{touched:[{scope:X, nodes:[a]}]}` → `nest.locate` 收到第一项；`nothing` → 画布提示
   - `W0609-T13 Tab 顺序`：节点 (0,0)、(0,200)、(300,0) → 顺序 1、2、3；最后一个再 `Tab` → 返回 false；被裁剪的节点 → 先 `pin`、`reveal` 再 `focus`
-  - `W0609-T14 键盘连线`：`C` → `↓` → `Enter` → `Tab` ×2 → `Enter` → `link.connect` 收到第 2 个兼容目标；每步 `announce` 1 次；`Esc` → 无 `connect`、预览清掉
+  - `W0609-T14 键盘连线`：`C` → `↓` → `Enter` → `Tab` → `Enter` → `link.connect` 收到第 2 个兼容目标；每步 `announce` 1 次；`Esc` → 无 `connect`、预览清掉
   - `W0609-T15 Esc 顺序`：依次构造"拖动中 / 预览打开 / 有选中 / 在子图里"四种情况 → 分别调 `pointer.cancel`、`closePeek`、`sel.set([])`、`nav.leave`
   - `W0609-T16 只读`：`readonly()=true` 时 `Delete`、`Mod+V`、方向键、`C`、`Mod+Z` 不 `dispatch`、不调 `undo`，返回 true 并显示提示；`Tab`、`1`、`Mod+C` 照常
   - `W0609-T17 exec`：`cmd.exec('clip.paste', {at})` → 先 `navigator.clipboard.readText`，拒绝时用 `memo`；`cmd.exec('layout.tidy')` → `cmd.tidy` 1 次
@@ -238,4 +238,5 @@ export function toOps(d: ClipData, scope: Scope, at: Pt, known: (type: string) =
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-10 | 明确键盘连线进入目标阶段的初始状态：Enter 后第 1 个兼容目标立即预览并播报；T14 改为一次 Tab 到第 2 个目标 | Q110；以现有 LinkApi/announcement 语义最小修正 §6.7 与测试步骤的一处偏差，不改实现接口或文案 |
 | 2026-12-09 | K466：共享接口/life/文案由.07提供，精确白名单、单元与跨叶编号收口；生产组合由.17，浏览器归W.12第⑫片、性能归W.11 | ⑪c开工复查；不以单元通过代替浏览器或性能验收 |
