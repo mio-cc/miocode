@@ -538,7 +538,7 @@ URL变化 → 工作区`setLocation` → view `enterScope(scope)` → 引擎收�
 |---|---|---|
 | 2026-12-09 | K459：新增W.06.16生产装配修复叶，明确Canvas入口必须注入已交付基础模块并加载渲染CSS | ⑪c开放前真实生产路径核对发现geom/pool/vp及样式入口缺失，不通过修改模块算法修补接线 |
 | 2026-12-09 | K467：W.06.07提供blockedTextKey总映射并将reason下划线转lowerCamel；W0607-T24固定在engine.test.ts，不改W10-T13 | 领取时发现已有KEY_RE只允许字母/数字；避免白名单外调整W.10 |
-| 2026-12-17 | 新增 W.06.18 ⑪c 静态质量收口叶；实施顺序更新为 `.15 → .18 → .17`，只格式化已交付的 minimap/nest 文件并修正 nest.css 令牌，不新增模块 | P.09 K469 / Q111；旧叶已固定 base/head，片级 lint 发现跨叶既有文件需单独授权收口 |
+| 2026-12-10 | 新增 W.06.18 ⑪c 静态质量收口叶；实施顺序更新为 `.15 → .18 → .17`，只格式化已交付的 minimap/nest 文件并修正 nest.css 令牌，不新增模块 | P.09 K469 / Q111；旧叶已固定 base/head，片级 lint 发现跨叶既有文件需单独授权收口 |
 | 2026-12-09 | K462/K466：W.06.07先提供共享接口、命令/life、便签兼容与共用文案；W.06.17限两文件生产注入与真实模块组合；七叶浏览器spec和执行归W.12第⑫片，性能归W.11 | ⑪c共享文件单一所有者；W.12当前只冻结单元设施，不能把组合单测记为浏览器/性能通过 |
 | 2026-11-23 | 首版：目录、共用类型、模块接口、帧阶段、订阅表 | 第 6 棒；`P.09` K94–K101 |
 | 2026-11-23 | `CanvasKind` 去掉 `peek`（预览浮层是 canvas 简化图）；接口补 `CanvasKeys.overlay`、`PointerApi.last`、`DragApi.moveBy` 的 `groupId`、`Geom.forModel`、`NestApi.docSwitched`、`cmd.exec`、`tree.locate`；§6.2 `patch` 阶段加 W.06.14；§6.4 第 2 步补 `runBridge.resync`、`ghost.sync`；R2、R10 措辞 | 第 7 棒写 `W.06.09`–`W.06.15`；`P.09` K103–K105 |
