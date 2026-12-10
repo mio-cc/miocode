@@ -53,9 +53,10 @@ var errWriterClosed = errors.New("sqlite: 写队列已关闭")
 2. 关闭时队列清空。
 
 ### 实施卡
+- 本轮 R21 修复以单叶 R23 修复片 `m1-fix-e0704-writer-t1` 领取，分支 `slice/m1-fix-e0704-writer-t1`：当前 `tools/relay start` 不支持直接创建 `fix/` 前缀分支；该片仅含本叶，不改变片内逐卡提交与验证规则。
 - 要建 / 要改的文件：`engine/store/sqlite/writer_test.go`
-- 本次 R21 修复只优化 E0704-T1 测试夹具，不改生产 `writer.go`、门槛、并发数、事务数、总写入行数或连续性/计数断言；不新增依赖。
-- E0704-T1 的 `insertNext` 仍先读取本组 `max(seq)`，每个事务仍写 100 行；为避免每行重复执行独立 `tx.Exec` 的测试辅助开销，可使用一次参数化多行 `INSERT ... VALUES` 写入同一事务中的 100 组 `(grp, seq)`，seq 必须覆盖 `top+1` 到 `top+n`。短测试、回滚/关闭用例及 benchmark 仍保持原有语义。
+- 本次修复只优化 E0704-T1 测试夹具，不改生产 `writer.go`、门槛、并发数、事务数、总写入行数或连续性/计数断言；不新增依赖。
+- E0704-T1 的 `insertNext` 仍先读取本组 `max(seq)`，每个事务仍写 100 行；改用一次参数化多行 `INSERT ... VALUES` 写入该事务中的 100 组 `(grp, seq)`，seq 必须覆盖 `top+1` 到 `top+n`。短测试、回滚/关闭用例及 benchmark 仍保持原有语义。
 - 不许碰的文件：`engine/store/sqlite/writer.go`、`engine/store/sqlite/dsn.go`、`go.mod`、`go.sum`、`schema/`、`gen/`、`engine/store/store.go`、`engine/store/storetest/`、`engine/store/memstore/`。
 - 测试用例（测试里自己建一张两列的表 `t(grp, seq)`，不依赖迁移）：
   - `E0704-T1 并发写`：10 个 goroutine，每个用 `Do` 写 1 万条（每个事务 100 条，seq 取本组 `max(seq)+1`），结束后每组 seq 从 1 到 10000 连续；总耗时按 §8 第 1 条判；`-short` 时每组 1000 条
@@ -70,7 +71,7 @@ var errWriterClosed = errors.New("sqlite: 写队列已关闭")
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
-| 2026-12-10 | 按 R21 因 Q109 整仓并行负载下 E0704-T1 超过原 `<10s` 门槛而重开为已审；限定本轮只改 `writer_test.go` 的测试夹具：每事务仍写 100 行，可用一次参数化多行 INSERT 减少重复 Exec 开销；10×10000 行、序列和计数断言及所有性能门槛不变 | Q109 / `sj/反馈/2026-12-10_E.01.02_E0704-T1门禁超时.md`；同 commit 的 E.07.04 领取白名单仅包含 writer_test.go |
+| 2026-12-10 | 按 R21 因 Q109 整仓并行负载下 E0704-T1 超过原 `<10s` 门槛而重开为已审；限定本轮只改 `writer_test.go` 的测试夹具：每事务仍写 100 行，使用一次参数化多行 INSERT 减少重复 Exec 开销；10×10000 行、序列和计数断言及所有性能门槛不变。按 R23 指定单叶修复片 `m1-fix-e0704-writer-t1`（relay CLI 不支持直接指定 `fix/` 前缀） | Q109 / `sj/反馈/2026-12-10_E.01.02_E0704-T1门禁超时.md`；同轮实施卡白名单仅包含 writer_test.go |
 | 2026-11-24 | 第 6 片（`m0-store`）开工前复查：去掉 2ms 跨运行合并（攒批在 `E.09.01`）；写明取消、panic、超时、关闭的行为；本叶子把 `modernc.org/sqlite` 加进 `go.mod`；实施卡按 `G.02.06-R24` 重写；状态改为"已审" | `P.09` K237 |
 | 2026-11-24 | §8 第 1 条：3s 只在单独运行（`ANYDOOR_PERF=1`）时判，整仓测试放宽到 10s | `P.09` K238（整片验证里 3.7s，单独 1.45s） |
 | 2026-11-24 | 状态改为"冻结"：第 6 片（`m0-store`）squash 合并进代码仓库 `main`，提交 `89998584f1faadbb8d014b636230faea4bdd0c30`（`G.02.06-R21`） | `relay slice` 通过；评审 8 条全部符合；按 `G.08-R3` 由验证者合并 |
