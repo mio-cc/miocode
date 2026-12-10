@@ -89,7 +89,7 @@ W.06.16 的 geom/pool/vp/lod/nodes/edges 保留；nodes 仍由本文件的 `crea
 
 ### 实施卡
 - 要建 / 要改的文件：`web/src/canvas/Canvas.tsx`、`web/src/canvas/Canvas.interact.assembly.test.tsx`、`web/src/canvas/Canvas.assembly.test.tsx`、`web/src/canvas/core/interact/pointer.ts`。
-- 不许碰的文件：`web/src/canvas/core/`（仅上列逐项授权的 `pointer.ts` 是例外，其余仍禁止）、`web/src/canvas/Canvas.test.tsx`、`web/src/state/`、`web/src/ops/`、`web/src/lib/i18n/`、`web/tests/`、`web/package.json`、`web/pnpm-lock.yaml`、`schema/`、`gen/`、`tools/`。
+- 不许碰的文件：`web/src/canvas/core/`（除可改文件行已逐项列出的唯一例外外，其余仍禁止）、`web/src/canvas/Canvas.test.tsx`、`web/src/state/`、`web/src/ops/`、`web/src/lib/i18n/`、`web/tests/`、`web/package.json`、`web/pnpm-lock.yaml`、`schema/`、`gen/`、`tools/`。
 - `Canvas.assembly.test.tsx` 仅允许在测试 fixture setup/teardown 中提供并清理 ThumbPainter 所需的 CSS 自定义属性：`--hx-bg-1`、`--hx-line-3`、`--hx-text-3`、`--hx-text-1`、`--hx-accent`、`--hx-ok`、`--hx-wait`、`--hx-danger`。仅消除 jsdom 未加载生产主题 CSS 时的缺令牌警告；不得改现有断言、console 断言、测试名称或编号，不改生产模块。新增的 `Canvas.interact.assembly.test.tsx` 可使用相同的测试夹具准备。
 - `pointer.ts` 是本卡唯一 `core/` 例外，仅允许在 `createPointer.onMove` 的 `active === null` 分支调用 `ctx.link?.hover(at(e), s)`；不改 active link/control、pointerdown/up、选择、平移、自动平移、其他模块或既有单测。此调用不申请帧、不变更指针模式。
 - 函数签名：沿用 §4 与现有 Canvas 公开接口；仅扩展生产工厂表、CSS imports、局部组合的 moveEl/setMark，并应用上条 K473 指针转发例外。
