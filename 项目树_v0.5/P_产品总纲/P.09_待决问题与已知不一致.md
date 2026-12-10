@@ -371,6 +371,7 @@
 | K469 | ⑪c片级 lint 在 W.06.12/W.06.13 已交付并固定 `base/head` 后暴露旧叶文件问题：`nest.css` 有设计令牌 stylelint 错误，minimap/nest 八个文件有 Prettier 格式差异；不得把后续修改伪装进旧叶区间，W.06.15 不拥有这些路径 | 新增已审 W.06.18「画布片质量收口」，加入 `m1-canvas-interact`，顺序 `.15 → .18 → .17`。只改实施卡逐项列出的4个 minimap、4个 nest TS 文件及 `nest.css`；TS 只 Prettier 格式化，CSS 只按 G.06.03-R1 用语义等价设计令牌修复。不得改行为、断言、编号、依赖、package.json 或共享类型。W.06.12/W.06.13 的 `base/head` 保持不动，由 `.18` 领取记录和独立范围承担这些既有文件的修复；片级 pnpm lint/test、relay slice、O.02在所有片叶完成后串行执行 | W.06.12/.13/.15/.17、Q111；2026-12-10 ⑪c门禁与固定范围核对 |
 
 | K470 | B.07.05-T5 在 E.07.04 的整仓门禁中整次 `WritePrivate` 计时达到 1.7237s，而验收写 `[300ms,800ms)`；T5 计时起点目前在随机名、临时文件写/Sync/Restrict 之前，超出改名重试区间；不据此判定产品重试算法超限 | 按 R21 重开 B.07.05，仅将原子写主体抽成未导出的 replace seam，使公开 `WritePrivate` 仍使用相同准备、权限、清理和原始 rename 实现；T5 的 replace 包装在真实 `renameReplace(tmp, dst, renameRetryFor)` 调用前开始计时，调用返回后立即保存耗时并原样返回结果，且必须在 `writePrivate` 清理临时文件和包装错误前完成计时，确保 `[300ms,800ms)` 只覆盖真实改名重试段。测试 retry override 保持 300ms，保留错误返回、无临时文件、100ms读句柄成功写和100次并发读写断言；生产默认2秒、退避策略、文件格式和公共接口不变。只授权 `datadir.go` 与 `datadir_test.go`，其余平台文件、依赖、阈值不动；由独立验证者按修复后明确HEAD跑单测和整仓门禁 | E.07.04 正式检查触发 B0705-T5；反馈 `2026-12-10_B.07.05_T5重试计时越界.md`；Q.01-R4；2026-12-10 设计核验 |
+| K471 | W.06.17 将真实 minimap/ThumbPainter 接入 Canvas 后，既有 `Canvas.assembly.test.tsx` 的 W0616-T1 因 jsdom 未加载生产主题 CSS，缺少 `--hx-bg-1` 等设计令牌而触发 console.warn，既有“除 MOTION_WARN 外无警告”断言失败；失败位于本叶原“不许碰”文件 | 按 R21 将 `web/src/canvas/Canvas.assembly.test.tsx` 加入 W.06.17 白名单，但仅允许在测试 fixture setup/teardown 提供并清理 ThumbPainter 所需 8 个 CSS 自定义属性（`--hx-bg-1`、`--hx-line-3`、`--hx-text-3`、`--hx-text-1`、`--hx-accent`、`--hx-ok`、`--hx-wait`、`--hx-danger`）；不得改现有断言、console 断言、测试名/编号或生产模块。W.06.17 新增的组合测试可复用该 fixture。`core/minimap/paint.ts` 的模块级 `warned` 状态违反 W.06-R2，但不是本次缺令牌警告的根因，不纳入 W.06.17；后续由设计方另开 W.06.12 范围内 R21 修复叶，不改已交付叶固定 base/head | W.06.17 交付时发现 W0616-T1 因生产 minimap 令牌缺失警告失败；前端工作模型建议修 test fixture 而非改变 W.06.12 生产算法；2026-12-10 R21 范围裁决 |
 
 ### 2.1 前端线的裁决（K300–K399，前端线设计方 Gemini 追加，K269）
 | 编号 | 冲突 | 裁决（以谁为准） | 新树里落在哪 |
@@ -391,6 +392,7 @@
 |---|---|---|
 | 2026-12-10 | 新增K469：⑪c片级 lint 在 W.06.12/W.06.13 已交付并固定 `base/head` 后暴露旧叶文件问题，新增 W.06.18 质量收口叶并保持旧叶固定范围 | Q111 与 G.02.06-R23 固定范围核对 |
 | 2026-12-10 | K470 补充 B.07.05-T5 计时停止边界：真实 `renameReplace` 返回后立即保存耗时，并在 `writePrivate` 清理和错误包装前完成；保持 300ms override、`[300ms,800ms)` 与生产 2 秒上限 | 后续核验发现原记录只明确计时起点，需确保只测真实改名重试段 |
+| 2026-12-10 | K471：W.06.17 接入真实 ThumbPainter 后，按 R21 窄幅扩展白名单允许旧 `Canvas.assembly.test.tsx` 只补测试 fixture 所需八个 CSS 令牌；原断言/测试名不变、生产 minimap 不改。`paint.ts` 模块级 `warned` 违反 W.06-R2，但非此次缺令牌警告根因，另由 W.06.12 范围 R21 修复 | W0617-T8 的既有 W0616-T1 在 jsdom 未加载生产主题 CSS 时因 `--hx-bg-1` 缺失告警失败；前端工作模型建议补 fixture 而非改变生产逻辑 |
 | 2026-12-10 | K464 R21边界闭合：定稿PresenceReport字段与actor映射；明确B.06.00/app.Open单次创建Engine、B.05.01/.03/.04服务级关闭接缝和B.02最终关闭顺序；代码实施仍按E.01.02→B.06.10→B.05→B.02依赖串行 | 只读检查确认K415的Presence结构未落地，B.02并列组装有歧义且SSE shutdown无服务级接线；不改C.06事件载荷、不新增错误码或用户产品决策 |
 | 2026-12-09 | 新增K466并更正K462：⑪c共享接缝、note兼容、混合拖动、文案和.17两文件卡收口；W.12浏览器与W.11微基准/S5双向接收 | 设计方按真实生产源码及设施现状复查；不提前宣告浏览器/性能通过 |
 | 2026-12-09 | 新增K467：blocked文案映射按W10-T13键格式使用lowerCamel，由.07共享EngineCtx helper唯一提供，T24明确落在engine.test.ts | W.06.07领取实施时发现；不改W.10断言 |

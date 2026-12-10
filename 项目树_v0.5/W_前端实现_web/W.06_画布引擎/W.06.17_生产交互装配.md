@@ -8,7 +8,7 @@
 | 下级 | 无 |
 | 状态 | 已审 |
 | 素材 | W.06.16 已冻结生产基础装配；设计方对代码 main `9a8b074` 的 Canvas/Engine/NoteLayer 只读核对；`P.09` K462、K466 |
-| 最后修改 | 2026-12-09 |
+| 最后修改 | 2026-12-10 |
 
 ## 1. 职责
 把⑪c七叶交付的真实交互工厂和样式接进生产 `Canvas`，补齐节点/便签局部组合的移动与标记分发，并用真实 `Canvas`、`CanvasEngine` 和全部已交付模块做组合回归。片名 `m1-canvas-interact`，本叶是该片最后一叶。
@@ -88,8 +88,9 @@ W.06.16 的 geom/pool/vp/lod/nodes/edges 保留；nodes 仍由本文件的 `crea
 5. 浏览器/性能递延条目在 W.12/W.11 有对应接收记录，不能记为本叶已通过。
 
 ### 实施卡
-- 要建 / 要改的文件：`web/src/canvas/Canvas.tsx`、`web/src/canvas/Canvas.interact.assembly.test.tsx`。
-- 不许碰的文件：`web/src/canvas/core/`、`web/src/canvas/Canvas.assembly.test.tsx`、`web/src/canvas/Canvas.test.tsx`、`web/src/state/`、`web/src/ops/`、`web/src/lib/i18n/`、`web/tests/`、`web/package.json`、`web/pnpm-lock.yaml`、`schema/`、`gen/`、`tools/`。
+- 要建 / 要改的文件：`web/src/canvas/Canvas.tsx`、`web/src/canvas/Canvas.interact.assembly.test.tsx`、`web/src/canvas/Canvas.assembly.test.tsx`。
+- 不许碰的文件：`web/src/canvas/core/`、`web/src/canvas/Canvas.test.tsx`、`web/src/state/`、`web/src/ops/`、`web/src/lib/i18n/`、`web/tests/`、`web/package.json`、`web/pnpm-lock.yaml`、`schema/`、`gen/`、`tools/`。
+- `Canvas.assembly.test.tsx` 仅允许在测试 fixture setup/teardown 中提供并清理 ThumbPainter 所需的 CSS 自定义属性：`--hx-bg-1`、`--hx-line-3`、`--hx-text-3`、`--hx-text-1`、`--hx-accent`、`--hx-ok`、`--hx-wait`、`--hx-danger`。仅消除 jsdom 未加载生产主题 CSS 时的缺令牌警告；不得改现有断言、console 断言、测试名称或编号，不改生产模块。新增的 `Canvas.interact.assembly.test.tsx` 可使用相同的测试夹具准备。
 - 函数签名：沿用 §4 与现有 Canvas 公开接口，仅扩展生产工厂表、CSS imports 及局部组合的 moveEl/setMark。
 - 测试用例（Vitest/jsdom，新增文件统一使用真实被测模块）：
   - `W0617-T1 选择与拖动组合`：真实根 pointer 命中节点、便签并加选/框选；纯节点拖动走 gesture，混合拖动同步更新两种 DOM，松开一次 dispatch 含 move_nodes/update_note 且同组；公开 undo 入口调用一次后由受控 ops/store 回放原位置，两种 DOM 均恢复。
@@ -108,4 +109,5 @@ W.06.16 的 geom/pool/vp/lod/nodes/edges 保留；nodes 仍由本文件的 `crea
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-10 | R21 窄幅扩展白名单：旧 `Canvas.assembly.test.tsx` 仅可在 fixture setup/teardown 提供并清理 ThumbPainter 所需 CSS 令牌，原 W0616-T1/原断言保持不变；生产 minimap 模块不改 | W0617 接入真实 minimap 后原装配用例在 jsdom 缺生产主题 CSS 而触发已有缺令牌警告；按 P.09 K471 处理 |
 | 2026-12-09 | 首版已审：两文件生产注入、节点便签组合与真实模块回归；浏览器归⑫片，性能归W.11 | P.09 K466；W.12 当前仅单元设施冻结，生产App/API/SSE和浏览器前置尚未闭合 |
