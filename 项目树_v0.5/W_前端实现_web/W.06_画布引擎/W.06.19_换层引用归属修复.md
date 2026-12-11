@@ -50,12 +50,13 @@
   - `W0619-T4 销毁解除订阅`：dispose 后 scope 通知不访问元素、缓存或 DOM
 - 允许使用的依赖：既有 TypeScript、Vitest、jsdom；不新增依赖。
 - 禁止事项：`G.02.05` 全部；不调换 engine/pool 顺序；不通过放宽或删除原有断言掩盖 warning；不调用真实模型 API。
-- 完成标志：W0619-T1–T4、局部 lint/test、`go run ./tools/relay check W.06.19` 通过；合并后 W.06.17 按新依据续做 T4–T8，⑪c 片级门禁统一执行。
+- 完成标志：W0619-T1–T4、局部 lint/test、`go run ./tools/relay check W.06.19` 通过；随后 W.06.17 在同片续做 T4–T8，⑪c 片级门禁统一执行。
 
 ## 7. 交付
-由另一方验证和评审。本叶是 Q113 的独立修复叶；W.06.17 的既有 `base/head` 不扩展，修复合并后由 W.06.17 重新生成任务包并继续剩余验收。
+由另一方验证和评审。按 `P.09` K475，本叶归入片 `m1-canvas-interact`，作为 W.06.17 的片内前置修复，用 `relay start W.06.19 --slice m1-canvas-interact --prereq-of W.06.17` 领取（需 O.01 R22 已合入 main）；W.06.17 不扩白名单，⑪c 片级门禁统一执行。
 
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
 | 2026-12-11 | 新建修复叶，明确池负责 detach/attach 与 scrub/free，渲染器只清理当前层引用并在全量同步时重新取回缓存对象 | `P.09` K474；反馈 `2026-12-10_W.06.17_T4换层释放顺序.md` |
+| 2026-12-11 | 片归属改为 `m1-canvas-interact`，以 `--prereq-of W.06.17` 片内前置修复领取；白名单与测试不变 | `P.09` K475 |

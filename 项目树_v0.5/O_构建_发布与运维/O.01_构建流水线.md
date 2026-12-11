@@ -134,6 +134,7 @@ go run ./tools/relay slice <片名> [--no-build] 整片验证（G.02.06-R23）
 ### 实施卡
 - 要建 / 要改的文件：`go.mod`（仓库的 Go 模块文件，没有别的叶子拥有它，`P.09` K196）、`Makefile`、`Taskfile.yaml`、`tools/build/main.go`、`tools/build/version.go`、`tools/build/build_test.go`、`tools/build/build_slow_test.go`（`O01-T5`，构建标签 `slow`）、`tools/dev/main.go`、`tools/dev/proc_windows.go`、`tools/dev/proc_other.go`、`tools/dev/dev_test.go`、`tools/relay/main.go`、`tools/relay/docs.go`（读设计文档与实施卡）、`tools/relay/pack.go`（拼任务包）、`tools/relay/check.go`、`tools/relay/status.go`、`tools/relay/relay_test.go`、`tools/relay/testdata/tree/**`（样例设计树）、`docs/relay/.gitkeep`、`tools/versions.txt`、`cmd/anydoor/dist/.gitkeep`、`.gitignore`（加 `bin/`、`dist/`、`.anydoor-dev/`、`cmd/anydoor/dist/*`、`!cmd/anydoor/dist/.gitkeep`）。
 - R21 只改 claim 解析相关文件：`tools/relay/main.go`、`tools/relay/pack.go`、`tools/relay/check.go`、`tools/relay/status.go`、`tools/relay/relay_test.go`。既有 O.01 文件保持不变。
+- R22（`P.09` K475）只改：`tools/relay/main.go`、`tools/relay/pack.go`、`tools/relay/status.go`、`tools/relay/relay_test.go`。`start` 增加 `--prereq-of <叶子>`，必须与 `--slice` 同用；目标必须是同片当前 tip 且 `state=claimed`，否则拒绝；`deliverSlice` 跳过该叶检查，保持 `claimed`、不写 `head`；新 claim 写 `prereq_of`；其他片内 claimed 叶照常检查；`relay slice` 不变。
 - 不许碰的文件：`tools/gen/`（`G.16`）、`cmd/anydoor/*.go`（`B.02`；"前端还没有构建"页面由 `B.02` 的实施任务做）、`web/`（只调用其脚本）、`.github/`（`O.02`）、`tools/release/`（`O.03`）。
 - 函数签名：命令行见 §4.2、§4.3；`tools/build/version.go`：`func Version(repoDir string, preview bool) (version, commit, date string, err error)`。
 - 测试用例：
@@ -142,6 +143,7 @@ go run ./tools/relay slice <片名> [--no-build] 整片验证（G.02.06-R23）
   - `O01R21-T3 adopt`：`adopt <叶子> --supersede <claim-id>` 只修改当前工作区 claim，补写稳定 ID 和 supersedes；未知目标、跨叶目标、重复 ID、多个 tip 和环均拒绝且不修改历史记录。
   - `O01R21-T4 统一冲突`：关系图不完整或冲突时，统一入口返回叶子和 claim ID；无关叶子的正常领取不被冲突历史错误阻塞；关系修复后恢复正常。
   - `O01R21-T5 共享片范围`：两个独立叶子的 `base/head` 与 slice 按各自当前 claim 解析，旧 merged claim 不进入共享片检查范围。
+  - `O01R22-T1 片内前置修复`：片内叶 A 检查不通过时，`start B --slice s` 仍拒绝；`start B --slice s --prereq-of A` 成功，A 保持 `claimed` 且无 `head`，B 的 claim 含 `prereq_of=A`；目标非同片、非 claimed、不存在或未配 `--slice` 均拒绝且不写文件；另一个不通过的片内叶仍阻止领取；`relay slice s` 在 A 未通过时失败，全部通过后 A、B 标 `delivered`。
   - `O01-T1 版本`：用临时 git 仓库造出"在标签上""标签后 3 个提交""有未提交修改""没有标签""不是 git 仓库"五种情况，`Version` 结果与 §4.2、§8 一致
   - `O01-T2 目标一致`：解析 `Makefile` 与 `Taskfile.yaml`，目标名集合都等于 §4.1 的八个
   - `O01-T3 复制`：`web/dist` 样例复制进临时的 `cmd/anydoor/dist` 后文件逐个相同，旧文件被清掉，`.gitkeep` 保留
@@ -175,3 +177,4 @@ go run ./tools/relay slice <片名> [--no-build] 整片验证（G.02.06-R23）
 | 2026-11-23 | `O01-T12` 补"提交不存在时 base、head 一起退回分叉点" | 第 3 轮评审第 10 条（不符合） |
 | 2026-11-23 | 重新冻结：第二次修复 `fix/O.01-slice` squash 合并进代码仓库 `main`，提交 `a40de57fdebd4d2ec73cef635fc7bc1ffce22a47`（`G.02.06-R21`） | 第 3 轮评审 12 条，第 10 条不符合已修复并复核；按 `G.08-R3`（K209）由验证者合并 |
 | 2026-12-11 | 状态从"冻结"改回"已审"：按 `P.09` K472 重开 claim 解析 R21；新增稳定 `claim_id` / `supersedes` 关系、统一当前 tip 解析和受控 `adopt`，并补 O01R21-T1–T5；历史 claim 不改、不删 | K472；消除历史 merged claim 覆盖当前重开 claim |
+| 2026-12-11 | 增加 R22：`start --slice --prereq-of` 片内前置修复领取与 O01R22-T1；整片门禁不变 | `P.09` K475；W.06.19/W.06.17 领取循环 |
