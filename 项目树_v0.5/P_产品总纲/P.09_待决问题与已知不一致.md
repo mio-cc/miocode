@@ -377,6 +377,8 @@
 
 | K473 | W0617-T2 要在生产 Canvas 上验证没有活动指针模式时悬停连线显示中点按钮；W.06.08 §6.6 已明确此行为，但当前 `pointer.ts` 只在 `active.mode === 'link'` 时转发 `LinkCtl.hover`，而 W.06.17 原白名单禁止 `core/`，故真实组合测试无法按原卡完成 | 按 R21 窄幅更新 W.06.17：将 `web/src/canvas/core/interact/pointer.ts` 作为唯一 `core/` 文件例外，仅授权 `createPointer.onMove` 在 `active === null` 时把当前命中目标和屏幕坐标转发给 `ctx.link?.hover(at(e), s)`；active link/control、pointerdown/up、选中、平移、自动平移、LinkCtl/edgeTools 算法及其他核心文件均不改。T2 通过真实 Canvas 根 pointer 与真实 LinkCtl/edgeTools 覆盖拖线提交、空闲 hover、`elementFromPoint` 对中点插入/删除按钮的委托点击及无空白选择/平移；坐标从已渲染 DOM/当前 view 派生，不猜 `LAYOUT` 常数。W.06.07/.08 既有代码范围和所有已交付叶的 `base/head` 不变 | W.06.08 §6.6、W.06.17 §2/§6.3/实施卡 T2、Q112；2026-12-10 R21 范围裁决 |
 
+| K474 | W.06.17-T4 真实换层回归暴露 6 条 `pool.release(...): not in current scope` 警告：`engine.ts` 先切换池 scope，再由 node/edge/note 渲染器全量同步并把旧层 ID 当作当前层删除；简单调换顺序又会把应缓存的旧层元素 scrub 进空闲表，丢失 W.06.06 的引用相等不变量 | 按 R21 新建已审修复叶 W.06.19「换层引用归属修复」，独立片 `m1-canvas-scope-fix`。池继续负责 `switchScope` 的 detach/attach 和真正删除时的 scrub/free；node/edge/note 订阅既有 `EngineLife.onScope`，在池切换前静默清空当前层 `els` 及 runs/flows/邻接/dirty/shown/editing 等附属缓存，不调用 `release`；换层后的全量同步再经池取回同一批对象。只授权三个渲染器及各自测试，禁止改 engine、pool、types、W.06.17 原有交互代码。W0619-T1–T4 验证引用复用、换层期间删除、编辑状态清理和 dispose 解除订阅；修复合并后 W.06.17 重新生成任务包并继续 T4–T8 | `W.06` §4.3–§4.4、`W.06.06` §6.3/§7/§8/§10、W.06.17、反馈 `2026-12-10_W.06.17_T4换层释放顺序.md`；2026-12-11 前端工作模型根因分析与设计方裁决 |
+
 ### 2.1 前端线的裁决（K300–K399，前端线设计方 Gemini 追加，K269）
 | 编号 | 冲突 | 裁决（以谁为准） | 新树里落在哪 |
 |---|---|---|---|

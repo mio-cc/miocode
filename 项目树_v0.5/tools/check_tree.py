@@ -70,7 +70,7 @@ def header(text):
 def all_md_files():
     out = []
     for d, dirs, fs in os.walk(ROOT):
-        dirs[:] = [x for x in dirs if not x.startswith(".") and x != "tools"]
+        dirs[:] = [x for x in dirs if not x.startswith(".") and x not in ("tools", "反馈")]
         for f in fs:
             out.append(os.path.relpath(os.path.join(d, f), ROOT).replace("\\", "/"))
     return out
