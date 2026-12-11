@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | O 构建、发布与运维 |
 | 下级 | 无 |
-| 状态 | 冻结 |
-| 素材 | 引01 §4（Makefile）；`G.15`；`G.16`；`B.02` §4–§5；`P.09` K186–K188 |
-| 最后修改 | 2026-11-23 |
+| 状态 | 已审 |
+| 素材 | 引01 §4（Makefile）；`G.15`；`G.16`；`B.02` §4–§5；`P.09` K186–K188、K472 |
+| 最后修改 | 2026-12-11 |
 
 ## 1. 职责
 仓库根的 `Makefile`、`Taskfile.yaml` 和三个工具 `tools/build`、`tools/dev`、`tools/relay`（代码接力，`G.02.06`）：提供 `gen`、`dev`、`build`、`test`、`lint`、`check`、`e2e`、`clean` 八个目标；把前端生产构建放进 `cmd/anydoor/dist/`；构建 `anydoor`、`anydoorctl` 并注入版本信息。
@@ -67,16 +67,20 @@ Go 标准库；本机已装的 `go`、`git`、`node`、`pnpm`（版本按 `O-R2`
 go run ./tools/relay status                 本仓库的接力状态
 go run ./tools/relay next                   可以领取的叶子
 go run ./tools/relay start <叶子> [--resume] [--slice <片名>] 领取（或接着做）一个叶子，生成任务包
+go run ./tools/relay adopt <叶子> --supersede <claim-id> [--name 简称] [--slice <片名>] 受控接续历史领取
 go run ./tools/relay check <叶子>           交付前、接手时的检查（G.02.06-R14）
 go run ./tools/relay diff <叶子>            依据文档在领取后改了哪些
 go run ./tools/relay stale [--accept <叶子>] 冻结后依据文档又被改过的叶子；复查后确认代码不用改
 go run ./tools/relay slice <片名> [--no-build] 整片验证（G.02.06-R23）
 ```
 - **读设计文档**：位置按 `G.02.06-R1`（`ANYDOOR_DOCS`，缺省 `../sj/项目树_v0.5`）；读 `树索引.json`、各文档文件头（状态）、实施卡的"要建 / 要改的文件""不许碰的文件""测试用例"三行。设计仓库的提交号用 `git -C <文档目录> rev-parse HEAD` 取；文档目录有未提交的修改时 `start` 拒绝领取（依据必须是已提交的版本）。
+- **领取记录的历史语义（R21）**：每条新记录写稳定的 `claim_id`；由旧版本工具写出的没有 `claim_id` 的记录按 `legacy:<sha256>` 计算稳定 ID，哈希输入只含 `leaf、branch、claimed_by、claimed_at、docs_commit、slice、base`，不含状态、`head`、桩或依据正文。新记录的 `claim_id` 为 `claim:<sha256>`，并可写一个 `supersedes` 指向同一叶子的旧 ID。工具从工作区、本地分支和远端分支收集记录，按 ID 合并同一记录的状态修订；同一 ID 对应不同叶子、身份字段或 `supersedes` 时拒绝，不能靠状态优先级掩盖冲突。
+- **统一解析**：`status`、`start`、`check`、`slice`、`stale` 都先用同一个关系解析器校验 claim 图。`supersedes` 的目标不存在、属于另一叶子、形成环、同一 ID 的内容冲突，或同一叶子出现多个没有被后继 claim 接走的当前 tip，均拒绝并指出叶子和 ID；被后继 claim 接走的旧记录只作历史，不阻塞领取、白名单或检查。状态（`claimed` / `delivered` / `merged`）只描述该 ID 的交付阶段，不决定当前 tip。
+- **`adopt`**：用于冻结叶子重开或旧工具记录迁移。`relay adopt <叶子> --supersede <claim-id>` 必须指定现有、同叶子的历史 ID；工作区已有该叶子的未完成 claim 时，只在其身份字段不冲突的前提下补写 `claim_id` 和 `supersedes`；没有未完成 claim 时按普通 `start` 建新分支和记录，并把新记录显式接到目标 ID。命令不改历史记录、不删 refs、不伪造状态或交付；写完后用同一解析器确认只剩一个当前 tip，再提交领取记录和 `RELAY.md`。
 - **`status`**：列出 ① 已领取未合并的叶子：分支、领取人、最后一次提交、工作区有没有未提交的改动；② 每个已领取叶子的测试用例编号覆盖（实施卡里的编号 ÷ 已出现在测试名开头的编号）；③ 全部桩（扫描 `// STUB(` 开头的文件）；④ `docs/relay/*.review.md` 里没处理完的评审意见：评审记录是一张表头里有"结论"一列的表，结论一格以"不符合"或"有疑问"开头、而且这一行没有写"已处理"的才算；表头和说明文字不算（`G.02.06-R18`，`P.09` K199）。
 - **`next`**：按树的顺序列出状态为"已审"、还没有被领取的实施叶子。
 - **`start --resume --accept-docs`**：依据文档在领取后改过时，实施者先用 `diff` 读改动、确认代码怎么处理并记进 `RELAY.md` 本棒记录，再用这个选项把 `docs/relay/<叶子>.json` 的依据更新为当前的设计文档（`G.02.06-R13`）。不读改动就更新依据，等于跳过第 ⑥ 项，评审时退回。
-- **`start`**：按 `G.02.06-R4`–`R7` 检查，然后：建分支；写 `docs/relay/<叶子>.json`（§5）；在 `RELAY.md` 最上面插入一条领取记录（模板见 `RELAY.md` 顶部）；按 `G.02.01` §3、`G.02.02`（必读集合、一层引用、按任务类型的附加集合、不附的东西）拼出任务包 `.relay/tasks/<叶子>.md`，文档按原文附上（`G.02.01-R4`）。`--resume`：只重新生成任务包，不建分支、不改领取记录。`--slice <片名>`（`G.02.06-R23`，片名只用小写字母、数字和连字符）：分支用 `slice/<片名>`，已有就切过去，没有就从 `main` 建；领取前对这一片里还在做的叶子跑 ①–⑥（不跑 ⑦），有不通过的就打印结果、拒绝领取，全部通过就把它们标为 `delivered` 并写上 `head`（当前提交），和新叶子的领取记录一起提交；新叶子的 `base` 是领取前的提交；同一片的叶子不做白名单重叠检查（在同一个分支上依次做）。
+- **`start`**：按 `G.02.06-R4`–`R7` 检查，然后：建分支；写 `docs/relay/<叶子>.json`（§5）；在 `RELAY.md` 最上面插入一条领取记录（模板见 `RELAY.md` 顶部）；按 `G.02.01` §3、`G.02.02`（必读集合、一层引用、按任务类型的附加集合、不附的东西）拼出任务包 `.relay/tasks/<叶子>.md`，文档按原文附上（`G.02.01-R4`）。`--resume`：只重新生成任务包，不建分支、不改领取记录。已有历史 claim 的叶子不能用普通 `start` 无链接重开，必须用 `adopt` 明确 supersede 目标。`--slice <片名>`（`G.02.06-R23`，片名只用小写字母、数字和连字符）：分支用 `slice/<片名>`，已有就切过去，没有就从 `main` 建；领取前对这一片里还在做的叶子跑 ①–⑥（不跑 ⑦），有不通过的就打印结果、拒绝领取，全部通过就把它们标为 `delivered` 并写上 `head`（当前提交），和新叶子的领取记录一起提交；新叶子的 `base` 是领取前的提交；同一片的叶子不做白名单重叠检查（在同一个分支上依次做）。
 - **`check`**：第 ③ 项的依赖清单读 `tools/deps/allow.txt`；它还不存在（`O.02` 之前）时直接读设计文档 `G.10` §3 各表里的包名（`P.09` K196）。按 `G.02.06-R14` 的七项逐项输出"通过 / 不通过 + 原因"；比较的起点是分支和 `main` 的分叉点；片内的叶子从领取记录的 `base` 算起，已标为 `delivered` 的只看到 `head` 为止（记录里的提交已经不存在时退回分叉点）；片内叶子的白名单另外允许同一片其他叶子的领取记录和 `docs/relay/<片名>.review.md`；① 里实施卡逐个写出的文件优先于"不许碰"里的目录（`G.02.06-R24` ④）；④ 在 Go 里看 `func Test…`、`t.Run(` 的删除和 `t.Skip(` 的新增，在前端看 `test(`、`it(` 的删除和 `.skip(`、`.only(`、`test.fixme(` 的新增；⑤ 测试用例编号的格式取实施卡里的写法（`W0601-T3`、`O01-T2`、`B0407-T5`）。第 ⑦ 项可以用 `--no-build` 跳过（只在本地快速自查时用；交付和 CI 不允许跳过）。
 - **`diff`**：对 `docs/relay/<叶子>.json` 里哈希变了的文档，列出 `git -C <文档目录> diff <依据提交号> -- <文件>` 涉及的小节标题。
 - **`stale`**：对状态为"冻结"的叶子，比较冻结时的依据与当前文档，列出改过的叶子和文档，并提示下一步（`G.02.06-R21`）。`stale --accept <叶子>`：复查后代码不用改时，把这个冻结叶子的依据更新为当前设计文档（规则同 `start --resume --accept-docs`：设计仓库必须已提交；只用于"冻结"的叶子；依据没变就什么也不做），提示在 `RELAY.md` 记复查结论、和领取记录一起按合并请求流程合并。`status` 里设计文档状态是"冻结"的叶子显示"已冻结"，不再列分支和测试覆盖；依据改过的加一行提示运行 `stale`（`P.09` K200）。
@@ -93,6 +97,7 @@ go run ./tools/relay slice <片名> [--no-build] 整片验证（G.02.06-R23）
 ```
 `docs` 里的指纹是去掉文件头"状态""最后修改"两行和"变更记录"一节之后的 SHA-256：设计方冻结一个叶子（只改状态和变更记录）不算改动，正文改了才算（`G.02.06-R13`、`R21`）。
 `state` 取 `claimed`（领取）、`delivered`（检查和评审都通过，等合并；片内叶子是"片内已完成"）、`merged`（已合并，等设计方冻结）。`slice`、`base`、`head` 只出现在片内领取的叶子上（`G.02.06-R23`）：`base` 是领取前的提交，`head` 是完成时的提交。
+`claim_id`、`supersedes` 只出现在 R21 之后新写或经 `adopt` 迁移的记录里。`claim_id` 是记录身份，不随 `state`、`head` 或依据更新改变；同一叶子的关系图沿 `supersedes` 从新记录指向旧记录，未被后继记录指向的记录是当前 tip。旧记录没有 `claim_id` 时按 §4.5 的稳定 legacy ID 参与关系解析。`supersedes` 必须指向同一叶子且只能指向一个 ID。
 
 无。占位文件 `cmd/anydoor/dist/.gitkeep` 提交进仓库，`cmd/anydoor/dist/` 下其余文件由 `.gitignore` 忽略。
 
@@ -128,9 +133,15 @@ go run ./tools/relay slice <片名> [--no-build] 整片验证（G.02.06-R23）
 
 ### 实施卡
 - 要建 / 要改的文件：`go.mod`（仓库的 Go 模块文件，没有别的叶子拥有它，`P.09` K196）、`Makefile`、`Taskfile.yaml`、`tools/build/main.go`、`tools/build/version.go`、`tools/build/build_test.go`、`tools/build/build_slow_test.go`（`O01-T5`，构建标签 `slow`）、`tools/dev/main.go`、`tools/dev/proc_windows.go`、`tools/dev/proc_other.go`、`tools/dev/dev_test.go`、`tools/relay/main.go`、`tools/relay/docs.go`（读设计文档与实施卡）、`tools/relay/pack.go`（拼任务包）、`tools/relay/check.go`、`tools/relay/status.go`、`tools/relay/relay_test.go`、`tools/relay/testdata/tree/**`（样例设计树）、`docs/relay/.gitkeep`、`tools/versions.txt`、`cmd/anydoor/dist/.gitkeep`、`.gitignore`（加 `bin/`、`dist/`、`.anydoor-dev/`、`cmd/anydoor/dist/*`、`!cmd/anydoor/dist/.gitkeep`）。
+- R21 只改 claim 解析相关文件：`tools/relay/main.go`、`tools/relay/pack.go`、`tools/relay/check.go`、`tools/relay/status.go`、`tools/relay/relay_test.go`。既有 O.01 文件保持不变。
 - 不许碰的文件：`tools/gen/`（`G.16`）、`cmd/anydoor/*.go`（`B.02`；"前端还没有构建"页面由 `B.02` 的实施任务做）、`web/`（只调用其脚本）、`.github/`（`O.02`）、`tools/release/`（`O.03`）。
 - 函数签名：命令行见 §4.2、§4.3；`tools/build/version.go`：`func Version(repoDir string, preview bool) (version, commit, date string, err error)`。
 - 测试用例：
+  - `O01R21-T1 claim ID`：新 claim 生成稳定 `claim_id`；没有 ID 的历史 claim 生成同一 `legacy:` ID；改变 `state` 或 `head` 不改变 legacy ID；同一 claim 在多个 refs 出现时只保留一个记录。
+  - `O01R21-T2 当前 tip`：历史 `merged` 被当前 `claimed` supersede 后，`status`、`start`、`check`、`slice`、`stale` 都使用当前 claim；旧 merged 不覆盖当前进度。
+  - `O01R21-T3 adopt`：`adopt <叶子> --supersede <claim-id>` 只修改当前工作区 claim，补写稳定 ID 和 supersedes；未知目标、跨叶目标、重复 ID、多个 tip 和环均拒绝且不修改历史记录。
+  - `O01R21-T4 统一冲突`：关系图不完整或冲突时，统一入口返回叶子和 claim ID；无关叶子的正常领取不被冲突历史错误阻塞；关系修复后恢复正常。
+  - `O01R21-T5 共享片范围`：两个独立叶子的 `base/head` 与 slice 按各自当前 claim 解析，旧 merged claim 不进入共享片检查范围。
   - `O01-T1 版本`：用临时 git 仓库造出"在标签上""标签后 3 个提交""有未提交修改""没有标签""不是 git 仓库"五种情况，`Version` 结果与 §4.2、§8 一致
   - `O01-T2 目标一致`：解析 `Makefile` 与 `Taskfile.yaml`，目标名集合都等于 §4.1 的八个
   - `O01-T3 复制`：`web/dist` 样例复制进临时的 `cmd/anydoor/dist` 后文件逐个相同，旧文件被清掉，`.gitkeep` 保留
@@ -163,3 +174,4 @@ go run ./tools/relay slice <片名> [--no-build] 整片验证（G.02.06-R23）
 | 2026-11-23 | 状态从"冻结"改回"已审"：§4.5 加 `start --slice`、`slice`，`check` 按领取范围比较、逐个写出的文件优先于"不许碰"的目录；§5 加 `slice`、`base`、`head`；实施卡加 `O01-T12`、`O01-T9` 补一条 | 用户决定契约片整片验证评审；`P.09` K208 |
 | 2026-11-23 | `O01-T12` 补"提交不存在时 base、head 一起退回分叉点" | 第 3 轮评审第 10 条（不符合） |
 | 2026-11-23 | 重新冻结：第二次修复 `fix/O.01-slice` squash 合并进代码仓库 `main`，提交 `a40de57fdebd4d2ec73cef635fc7bc1ffce22a47`（`G.02.06-R21`） | 第 3 轮评审 12 条，第 10 条不符合已修复并复核；按 `G.08-R3`（K209）由验证者合并 |
+| 2026-12-11 | 状态从"冻结"改回"已审"：按 `P.09` K472 重开 claim 解析 R21；新增稳定 `claim_id` / `supersedes` 关系、统一当前 tip 解析和受控 `adopt`，并补 O01R21-T1–T5；历史 claim 不改、不删 | K472；消除历史 merged claim 覆盖当前重开 claim |
