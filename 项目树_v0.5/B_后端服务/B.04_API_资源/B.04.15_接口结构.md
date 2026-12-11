@@ -6,9 +6,9 @@
 | 类型 | 实施 |
 | 上级 | B.04 API 资源 |
 | 下级 | 无 |
-| 状态 | 已审 |
+| 状态 | 冻结 |
 | 素材 | 新（`P.09` K260、K464-R21） |
-| 最后修改 | 2026-12-10 |
+| 最后修改 | 2026-12-11 |
 
 ## 1. 职责
 `B.04` 各接口请求体、响应体结构的唯一正文：写进 `schema/api.schema.json`，重新生成 `gen/` 和前端类型（`C.14`）。`B.04.01`–`B.04.14` 的接口表只写"请求 → 响应"用到的结构名，字段以本文为准（`B.04-R5`）。
@@ -207,6 +207,7 @@ M1 不做、但响应形状现在就定下来的（`P.09` K292）：`GET /graphs
 ## 变更记录
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12-11 | 状态改为“冻结”：`m1-presence-report` 父方片级门禁、正式前端交叉评审和 G.08-R3 squash 合并完成，代码仓库 `main` 提交 `a786160` | 片级 `relay slice` EXIT=0；评审 13/0/0；合并时收口 B.04.15 claim；按 `G.02.06-R21` |
 | 2026-12-10 | R21 验收修正：将 `web/src/lib/protocol/types.ts` 纳入白名单，明确为 `PresenceReport` 与 `PresenceReportCursor` 补 `FromWire` 别名；保留既有 `W0403-T9` 不变 | B.04.15 relay check ⑦ 中 W0403-T9 检出新增 schema 类型缺别名；反馈 `2026-12-10_B.04.15_protocol-type-aliases.md` |
 | 2026-12-10 | R21 验收修正：将 `internal/app/assets/schema/api.schema.json` 纳入实施卡白名单，要求与 schema 源逐字节同步；复用现有 assets 一致性测试 | B.04.15 relay check ⑦ 因嵌入副本未随 x-version/PresenceReport 更新而失败；反馈 `2026-12-10_B.04.15_embedded-schema-asset.md` |
 | 2026-12-10 | R21/K464：状态由冻结重开为已审；新增 `PresenceReport` 和 `POST /graphs/{id}/presence?branch=`，schema 次版本升至 1.2；actor 来自认证上下文，scope 省略表示 root，cursor 为当前 scope 图坐标，editing 是全量替换且空数组表示清空 | P.09 K464 纠正 K415 未落地结构；按 C.01-R17 兼容新增，不改 DataPresence 载荷 |
