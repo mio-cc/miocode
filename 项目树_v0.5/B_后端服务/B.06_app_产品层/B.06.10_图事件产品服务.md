@@ -56,6 +56,7 @@ var (
     ErrNotFound    = errors.New("graphevents: graph or branch not found")
     ErrInvalid     = errors.New("graphevents: invalid presence report")
     ErrForbidden   = errors.New("graphevents: forbidden")
+    ErrClosed      = errors.New("graphevents: service closed")
 )
 type RateLimitedError struct{ RetryAfter time.Duration }
 ```
@@ -90,7 +91,7 @@ type GraphEventsRateLimited = graphevents.RateLimitedError
 6. **限流**：校验通过后检查 `(actor, graph, branch)` 1 秒窗口，已接受 2 次时返回 `*RateLimitedError`，RetryAfter 为距最早一次满 1 秒的剩余时长（向上取整到秒，至少 1 秒）。被拒请求不计入窗口、不发布。
 7. **发布**：组装 `DataPresence{actor: 调用者 actor, scope, editing, cursor}`，作为 E 级 `presence` 事件（seq=0）经 `GraphEvents().PublishGraph(graphID, branch, ...)` 发布；每份报告是该 actor 的完整当前状态：`editing:[]` 清空，省略 cursor 清除光标。不落库、不写 EventStore、不产生 SSE id。
 8. **TTL**：服务端不保存 presence 状态、不回放；接收端以最后一次收到该 actor presence 起 60 秒无更新即移除展示（`B.05.04` §5）。本叶测试通过虚拟时钟与测试接收端验证该约定。
-9. **生命周期**：Service.Close 幂等，关闭由它打开、尚未关闭的全部 Stream；关闭后 Open 返回 `ErrForbidden` 以外的既有关闭错误（包装 `context.Canceled` 语义不新增错误码，由上层按 204 处理），Presence 不再发布。Engine 关闭时 GraphHub 关闭会结束 Live，不误标 Lagged。
+9. **生命周期**：Service.Close 幂等，关闭由它打开、尚未关闭的全部 Stream；关闭后 Open 与 Presence 返回同时包装 `ErrClosed` 与 `context.Canceled` 的错误，不打开订阅、不发布（不新增 HTTP 错误码，上层按 `B.05.04` 关闭期规则在升级前 204）。Engine 关闭时 GraphHub 关闭会结束 Live，不误标 Lagged。
 
 ## 7. 不变量
 
